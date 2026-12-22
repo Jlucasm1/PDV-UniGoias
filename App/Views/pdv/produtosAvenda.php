@@ -11,7 +11,7 @@
         <?php foreach ($produtos as $key => $produto): ?>
             <?php
                $seProdutoEsgotado = false;
-               if ($produto->ativar_quantidade && $produto->quantidade == 0) {
+               if ($produto->ativar_quantidade && (float) $produto->quantidade <= 0) {
                 $seProdutoEsgotado = 'esgotado';
                }
             ?>
@@ -27,16 +27,18 @@
                 <center>
                     <span class="produto-titulo"><?php echo e(mb_strtoupper(normalizaTexto($produto->nome), 'UTF-8')); ?></span>
                 </center>
-                <center><span class="produto-valor">R$ <?php echo real($produto->preco); ?></span></center>
+                <center><span class="produto-valor">R$ <?php echo real($produto->preco); ?>/<?php echo e($produto->unidade ?? 'UN'); ?></span></center>
+                <?php if ((float) ($produto->preco_atacado ?? 0) > 0 && (float) ($produto->qtd_minima_atacado ?? 0) > 0): ?>
+                    <center><small style="color:#2e7d32">Atacado R$ <?php echo real($produto->preco_atacado); ?> (≥ <?php echo formataQuantidade($produto->qtd_minima_atacado); ?>)</small></center>
+                <?php endif; ?>
 
                 <?php if ($produto->ativar_quantidade):?>
                     <center>
                         <small style="opacity:0.60">
-                            <?php if ($produto->quantidade == 0):?>
-                                <Estoque style="color:#990000">Esgotado</i>
+                            <?php if ((float) $produto->quantidade <= 0):?>
+                                <span style="color:#990000">Esgotado</span>
                             <?php else:?>
-                                <?php //echo $produto->quantidade;?>
-                                <?php //echo ($produto->quantidade > 1) ? 'unidades em estoque' : 'unidade em estoque';?>
+                                Estoque: <?php echo formataQuantidade($produto->quantidade) . ' ' . e($produto->unidade ?? 'UN'); ?>
                             <?php endif;?>
                         </small>
                     </center>

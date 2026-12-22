@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Caixa\FechamentoCaixaService;
 use System\Model\Model;
 
 class CaixaSessao extends Model
@@ -105,14 +106,52 @@ class CaixaSessao extends Model
             return (object) ['status' => false, 'message' => 'Nenhum caixa aberto para este usuário.'];
         }
 
+        $fechadoEm = timestamp();
+        $sessao->fechado_em = $fechadoEm;
+        $resumo = (new FechamentoCaixaService())->resumo($idEmpresa, $sessao);
+        $diferenca = round($valorFechamento - $resumo['dinheiro_esperado'], 2);
+
         $this->update([
             'valor_fechamento' => $valorFechamento,
             'observacao_fechamento' => $observacao,
-            'fechado_em' => timestamp(),
-            'ultima_atividade_em' => timestamp(),
+            'fechado_em' => $fechadoEm,
+            'ultima_atividade_em' => $fechadoEm,
+            'valor_esperado' => $resumo['dinheiro_esperado'],
+            'diferenca' => $diferenca,
+            'resumo_fechamento' => json_encode($resumo, JSON_UNESCAPED_UNICODE),
         ], (int) $sessao->id);
 
-        return (object) ['status' => true];
+        return (object) ['status' => true, 'id_sessao' => (int) $sessao->id, 'diferenca' => $diferenca, 'resumo' => $resumo];
+    }
+
+    /** Sessão da empresa com nomes do caixa e do operador. */
+    public function daEmpresa(int $idEmpresa, int $idSessao): ?object
+    {
+        return $this->prepareGetOne(
+            "SELECT cs.*, c.nome AS caixa_nome, u.nome AS usuario_nome
+             FROM caixa_sessoes cs
+             INNER JOIN caixas c ON c.id = cs.id_caixa
+             INNER JOIN usuarios u ON u.id = cs.id_usuario
+             WHERE cs.id_empresa = ? AND cs.id = ? AND cs.deleted_at IS NULL",
+            [$idEmpresa, $idSessao]
+        );
+    }
+
+    /** Últimos fechamentos da empresa (opcionalmente de um operador). */
+    public function fechamentos(int $idEmpresa, ?int $idUsuario = null, int $limite = 30): array
+    {
+        $sql = "SELECT cs.id, cs.aberto_em, cs.fechado_em, cs.valor_abertura, cs.valor_fechamento,
+                       cs.valor_esperado, cs.diferenca, c.nome AS caixa_nome, u.nome AS usuario_nome
+                FROM caixa_sessoes cs
+                INNER JOIN caixas c ON c.id = cs.id_caixa
+                INNER JOIN usuarios u ON u.id = cs.id_usuario
+                WHERE cs.id_empresa = ? AND cs.fechado_em IS NOT NULL AND cs.deleted_at IS NULL";
+        $params = [$idEmpresa];
+        if ($idUsuario) {
+            $sql .= " AND cs.id_usuario = ?";
+            $params[] = $idUsuario;
+        }
+        return $this->prepare($sql . " ORDER BY cs.fechado_em DESC LIMIT " . (int) $limite, $params);
     }
 
     public function atualizarAtividade(int $idEmpresa, int $idUsuario): void

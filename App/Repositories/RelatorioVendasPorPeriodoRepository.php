@@ -74,7 +74,7 @@ class RelatorioVendasPorPeriodoRepository
             vendas.codigo_venda AS codigoVenda,
             DATE_FORMAT(vendas.created_at, '%d/%m/%Y') AS data,
             meios_pagamentos.legenda, usuarios.id, usuarios.nome AS nomeUsuario, usuarios.imagem,
-            vendas.preco, vendas.quantidade, vendas.data_compensacao,
+            vendas.preco, vendas.quantidade, vendas.unidade, vendas.data_compensacao,
             produtos.id AS idProduto, produtos.nome AS nomeProduto,
             produtos.codigo AS produtoCodigo, produtos.descricao AS produtoDescricao
             FROM vendas
@@ -100,7 +100,7 @@ class RelatorioVendasPorPeriodoRepository
             vendas.codigo_venda AS codigoVenda,
             DATE_FORMAT(vendas.created_at, '%d/%m/%Y') AS data,
             meios_pagamentos.legenda, usuarios.id, usuarios.nome AS nomeUsuario, usuarios.imagem,
-            vendas.preco, vendas.quantidade, vendas.data_compensacao
+            vendas.preco, vendas.quantidade, vendas.unidade, vendas.data_compensacao
             FROM vendas
             INNER JOIN usuarios ON vendas.id_usuario = usuarios.id
             INNER JOIN meios_pagamentos ON vendas.id_meio_pagamento = meios_pagamentos.id
@@ -121,7 +121,7 @@ class RelatorioVendasPorPeriodoRepository
             vendas.codigo_venda AS codigoVenda,
             DATE_FORMAT(vendas.created_at, '%d/%m/%Y') AS data,
             meios_pagamentos.legenda, usuarios.id, usuarios.nome AS nomeUsuario, usuarios.imagem,
-            vendas.preco, vendas.quantidade, vendas.data_compensacao,
+            vendas.preco, vendas.quantidade, vendas.unidade, vendas.data_compensacao,
             produtos.id AS idProduto, produtos.nome AS nomeProduto,
             produtos.codigo AS produtoCodigo, produtos.descricao AS produtoDescricao
             FROM vendas

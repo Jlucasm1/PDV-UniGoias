@@ -14,7 +14,7 @@ $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '
         <li>
             <a href="<?= $tabUrl('home') ?>" class="<?php currentRouteFromMenu('home', 'inicioBorder') ?>">
                 <i class="fas fa-tachometer-alt"></i>
-                <p>Dashboard</p>
+                <p><?= $isVendedor ? 'Início / Meu Caixa' : 'Dashboard' ?></p>
             </a>
         </li>
 
@@ -58,11 +58,44 @@ $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '
         <?php endif; ?>
 
         <li>
+            <a href="<?= $tabUrl('catalogo') ?>" class="<?php currentRouteFromMenu('catalogo', 'produtoBorder') ?>">
+                <i class="fas fa-tags"></i>
+                <p>Consulta de Preços</p>
+            </a>
+        </li>
+
+        <li>
+            <a href="<?= $tabUrl('crediario') ?>" class="<?php currentRouteFromMenu('crediario', 'clienteBorder') ?>">
+                <i class="fas fa-handshake"></i>
+                <p>Crediário</p>
+            </a>
+        </li>
+
+        <?php if ((new \App\Rules\CatalogoAcesso())->podeGerenciarCatalogo()): ?>
+        <li>
+            <a href="<?= $tabUrl('catalogo/gerenciar') ?>">
+                <i class="fas fa-book"></i>
+                <p>Catálogo</p>
+            </a>
+        </li>
+        <?php endif; ?>
+
+        <?php if (!$isVendedor): ?>
+        <li>
             <a href="<?= $tabUrl('cliente') ?>" class="<?php currentRouteFromMenu('cliente', 'clienteBorder') ?>">
                 <i class="fas fa-user-tie"></i>
                 <p>Clientes</p>
             </a>
         </li>
+
+        <?php if (in_array((int) Session::get('idPerfil'), ConfigPerfil::perfisComAcessoGerencial(), true)): ?>
+        <li>
+            <a href="<?= $tabUrl('fiscal') ?>" class="<?php currentRouteFromMenu('fiscal', 'relatorioBorder') ?>">
+                <i class="fas fa-landmark"></i>
+                <p>Fiscal CBS/IBS</p>
+            </a>
+        </li>
+        <?php endif; ?>
 
         <?php if (in_array((int) Session::get('idPerfil'), ConfigPerfil::perfisComAcessoGerencial(), true)): ?>
         <li>
@@ -80,6 +113,13 @@ $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '
                 <p>Caixa</p>
             </a>
         </li>
+        <li>
+            <a href="<?= $tabUrl('caixa/fechamentos') ?>" class="<?php currentRouteFromMenu('caixa', 'fluxoBorder') ?>">
+                <i class="fas fa-clipboard-check"></i>
+                <p>Fechamentos</p>
+            </a>
+        </li>
+        <?php endif; ?>
         <?php endif; ?>
     </ul>
 </div>

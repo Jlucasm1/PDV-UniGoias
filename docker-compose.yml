@@ -20,9 +20,25 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      calculadora-rtc:
+        condition: service_started
     networks:
       - pdv_network
     tty: true
+
+  # -------------------------------------------------------
+  # Calculadora oficial CBS/IBS da Receita Federal (RTC)
+  # github.com/ReceitaFederal/calculadora-rtc-regime-regular
+  # Só na rede interna: o app acessa http://calculadora-rtc:8080
+  # -------------------------------------------------------
+  calculadora-rtc:
+    container_name: pdv_master_calculadora_rtc
+    build:
+      context: ./.docker/calculadora-rtc
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    networks:
+      - pdv_network
 
   # -------------------------------------------------------
   # Serviço de Banco de Dados - MySQL 8.0
@@ -40,7 +56,7 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     volumes:
-      - pdv_db_data:/var/lib/mysql
+      - ./.docker/db/data:/var/lib/mysql
       - ./.docker/db/init:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
@@ -73,7 +89,3 @@ services:
 networks:
   pdv_network:
     driver: bridge
-
-volumes:
-  pdv_db_data:
-    driver: local

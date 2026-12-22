@@ -40,8 +40,9 @@ class ClienteEnderecoController extends Controller
             $clienteEndereco = new ClienteEndereco();
             $dados = (array)$this->post->only([
                 'id_cliente', 'cep', 'endereco', 'bairro',
-                'cidade', 'estado', 'numero', 'complemento'
+                'cidade', 'estado', 'numero', 'complemento', 'codigo_municipio'
             ]);
+            $dados['codigo_municipio'] = self::codigoIbge($dados['codigo_municipio'] ?? null);
             $dados['id_empresa'] = $this->idEmpresa;
             $dados['numero'] = isset($dados['numero']) ? preg_replace('/\D+/', '', (string) $dados['numero']) : null;
 
@@ -73,8 +74,9 @@ class ClienteEnderecoController extends Controller
         $dadosClienteEndereco = $clienteEndereco->find($this->post->data()->id);
         $dados = (array)$this->post->only([
             'cep', 'endereco', 'bairro', 'cidade',
-            'estado', 'numero', 'complemento'
+            'estado', 'numero', 'complemento', 'codigo_municipio'
         ]);
+        $dados['codigo_municipio'] = self::codigoIbge($dados['codigo_municipio'] ?? null);
         $dados['numero'] = isset($dados['numero']) ? preg_replace('/\D+/', '', (string) $dados['numero']) : null;
 
         try {
@@ -96,6 +98,13 @@ class ClienteEnderecoController extends Controller
             }
             echo $e->getMessage();
         }
+    }
+
+    /** Código IBGE do município (7 dígitos) ou null. */
+    private static function codigoIbge($valor): ?int
+    {
+        $digitos = preg_replace('/\D/', '', (string) $valor);
+        return strlen($digitos) === 7 ? (int) $digitos : null;
     }
 
     public function buscarEnderecoViaCep($cep)

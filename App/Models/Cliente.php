@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Schema\FrenteCaixaSchema;
 use System\Model\Model;
 
 class Cliente extends Model
@@ -12,6 +13,7 @@ class Cliente extends Model
     public function __construct()
     {
         parent::__construct();
+        FrenteCaixaSchema::garantir();
     }
 
     public function clientes($idEmpresa)
@@ -30,6 +32,36 @@ class Cliente extends Model
             LEFT JOIN clientes_segmentos AS cs ON cl.id_cliente_segmento = cs.id
             LEFT JOIN clientes_tipos AS ct ON cl.id_cliente_tipo = ct.id
             WHERE cl.id_empresa = {$idEmpresa} ORDER BY cl.nome");
+    }
+
+    /**
+     * Clientes ativos para seleção rápida na frente de caixa.
+     */
+    public function ativosParaVenda(int $idEmpresa): array
+    {
+        if ($idEmpresa <= 0) {
+            return [];
+        }
+
+        return $this->prepare(
+            "SELECT id, nome, cpf, cnpj FROM clientes
+             WHERE id_empresa = ? AND deleted_at IS NULL
+             ORDER BY nome",
+            [$idEmpresa]
+        );
+    }
+
+    public function daEmpresa(int $idEmpresa, int $idCliente): ?object
+    {
+        if ($idEmpresa <= 0 || $idCliente <= 0) {
+            return null;
+        }
+
+        return $this->prepareGetOne(
+            "SELECT id, nome, cpf, cnpj, email, limite_credito, credito_bloqueado, inscricao_estadual FROM clientes
+             WHERE id = ? AND id_empresa = ? AND deleted_at IS NULL",
+            [$idCliente, $idEmpresa]
+        );
     }
 
     public function verificaSeEmailExiste($email)

@@ -30,7 +30,8 @@ INSERT IGNORE INTO `sexos` (`id`, `descricao`) VALUES
 -- Meios de pagamento
 INSERT IGNORE INTO `meios_pagamentos` (`id`, `legenda`) VALUES
 (1, 'Dinheiro'), (2, 'Cartão de Crédito'),
-(3, 'Cartão de Débito'), (4, 'Boleto'), (5, 'Pix');
+(3, 'Cartão de Débito'), (4, 'Boleto'), (5, 'Pix'),
+(6, 'Crediário (a prazo)');
 
 -- Tipos PDV
 INSERT IGNORE INTO `tipos_pdv` (`id`, `descricao`) VALUES
