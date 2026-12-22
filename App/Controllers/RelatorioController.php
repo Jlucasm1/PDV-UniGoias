@@ -137,10 +137,11 @@ class RelatorioController extends Controller
         $detalhesPagamento = $relatorioVendas->detalhesDePagamentoItensDaVenda($this->idEmpresa, $codigo);
         $empresa           = (new Empresa())->find($this->idEmpresa);
 
-        $this->view('relatorio/venda/PdfDeUmaVenda', null, compact(
-            'itens',
-            'detalhesPagamento',
-            'empresa'
-        ));
+        // A view usa os nomes do antigo gerador em dompdf.
+        $this->view('relatorio/venda/PdfDeUmaVenda', null, [
+            'dadosVenda'          => $itens,
+            'informacaoPagamento' => $detalhesPagamento,
+            'nomeEmpresa'         => e($empresa->nome ?? ''),
+        ]);
     }
 }

@@ -24,11 +24,11 @@ class RelatorioPdfDeUmaVenda
         $dompdf = new Dompdf();
         $file = __DIR__ . '/../../Views/relatorio/venda/PdfDeUmaVenda.php';
         define("DOMPDF_ENABLE_PHP", true);
-        $dompdf->set_option('chroot', $file);
+        $dompdf->getOptions()->setChroot([$file]);
         ob_start();
         include($file);
         $file = ob_get_clean();
-        $dompdf->load_html($file);
+        $dompdf->loadHtml($file);
         $dompdf->render(); #download
 
         // renderiza no navegador

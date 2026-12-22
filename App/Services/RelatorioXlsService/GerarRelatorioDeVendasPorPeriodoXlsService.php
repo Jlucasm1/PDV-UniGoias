@@ -6,7 +6,6 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GerarRelatorioDeVendasPorPeriodoXlsService
 {
@@ -110,16 +109,14 @@ class GerarRelatorioDeVendasPorPeriodoXlsService
         $spreadsheet->getActiveSheet()->getStyle('A2:G2')->applyFromArray($header);
         $sheet->fromArray($dados, NULL, 'A2');
 
-        $streamedResponse = new StreamedResponse();
-        $streamedResponse->setCallback(function () use ($spreadsheet) {
-            $writer = new Xlsx($spreadsheet);
-            $writer->save('php://output');
-        });
-
-        $streamedResponse->setStatusCode(200);
-        $streamedResponse->headers->set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        $streamedResponse->headers->set('Content-Disposition', 'attachment; filename="' . $this->nomeDoArquivo . '"');
-        return $streamedResponse->send();
+        if (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $this->nomeDoArquivo . '"');
+        header('Cache-Control: max-age=0');
+        (new Xlsx($spreadsheet))->save('php://output');
+        exit;
 
         //$writer = new Xlsx($spreadsheet);
         // $writer->save('php://output');

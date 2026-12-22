@@ -86,12 +86,12 @@ class GerarRelatorioDeVendasPorPeriodoPDFService
         // $dompdf->setPaper('A4', 'landscape');
         $file = __DIR__ . '/../../Views/relatorio/relatorioPDF.php';
         define("DOMPDF_ENABLE_PHP", true);
-        $dompdf->set_option('chroot', $file);
+        $dompdf->getOptions()->setChroot([$file]);
         // $file = file_get_contents($file);
         ob_start();
         include($file);
         $file = ob_get_clean();
-        $dompdf->load_html($file);
+        $dompdf->loadHtml($file);
         // download
         $dompdf->render();
         // renderiza no navegador
