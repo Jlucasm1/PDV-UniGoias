@@ -64,6 +64,50 @@ class Caixa extends Model
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
         );
 
+        // Conferência no fechamento (migração 005).
+        $existentes = array_column($this->query("SHOW COLUMNS FROM caixa_sessoes"), 'Field');
+        $novas = [
+            'valor_esperado'  => 'DECIMAL(12,2) DEFAULT NULL COMMENT \'Dinheiro esperado na gaveta (abertura + entradas em dinheiro)\'',
+            'diferenca'       => 'DECIMAL(12,2) DEFAULT NULL COMMENT \'Contado - esperado (negativo = falta)\'',
+            'resumo_fechamento' => 'TEXT DEFAULT NULL COMMENT \'JSON com as entradas por forma de pagamento no fechamento\'',
+        ];
+        $alteracoes = [];
+        foreach ($novas as $coluna => $definicao) {
+            if (!in_array($coluna, $existentes, true)) {
+                $alteracoes[] = "ADD COLUMN `{$coluna}` {$definicao}";
+            }
+        }
+        if ($alteracoes) {
+            try {
+                $this->execute('ALTER TABLE caixa_sessoes ' . implode(', ', $alteracoes));
+            } catch (\Throwable $e) {
+                error_log('[PDV] caixa_sessoes: ' . $e->getMessage());
+            }
+        }
+
+        // Sangria e suprimento (migração 007).
+        $this->execute(
+            "CREATE TABLE IF NOT EXISTS caixa_movimentos (
+                id INT NOT NULL AUTO_INCREMENT,
+                id_empresa INT NOT NULL,
+                id_caixa_sessao INT NOT NULL,
+                id_usuario INT NOT NULL COMMENT 'Quem registrou (operador ou gerente)',
+                tipo VARCHAR(10) NOT NULL COMMENT 'sangria, suprimento',
+                valor DECIMAL(12,2) NOT NULL,
+                motivo VARCHAR(255) NOT NULL,
+                created_at TIMESTAMP NULL DEFAULT NULL,
+                updated_at TIMESTAMP NULL DEFAULT NULL,
+                PRIMARY KEY (id),
+                KEY idx_mov_sessao (id_empresa, id_caixa_sessao),
+                CONSTRAINT fk_mov_empresa FOREIGN KEY (id_empresa) REFERENCES empresas (id),
+                CONSTRAINT fk_mov_sessao FOREIGN KEY (id_caixa_sessao) REFERENCES caixa_sessoes (id),
+                CONSTRAINT fk_mov_usuario FOREIGN KEY (id_usuario) REFERENCES usuarios (id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+        );
+
+        // Tabelas do crediário (recebimentos entram no fechamento).
+        \App\Models\Schema\FrenteCaixaSchema::garantir();
+
         self::$schemaReady = true;
     }
 
@@ -132,6 +176,11 @@ class Caixa extends Model
                       AND v.deleted_at IS NULL
                       AND v.created_at BETWEEN cs.aberto_em AND COALESCE(cs.fechado_em, NOW())
                 ), 0) AS quantidade_vendas,
+                COALESCE((
+                    SELECT SUM(r.valor_total)
+                    FROM crediario_recebimentos r
+                    WHERE r.id_empresa = cs.id_empresa AND r.id_caixa_sessao = cs.id
+                ), 0) AS recebido_crediario,
                 CASE
                     WHEN cs.id IS NOT NULL
                      AND cs.fechado_em IS NULL

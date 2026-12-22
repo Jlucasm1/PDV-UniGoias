@@ -66,6 +66,12 @@ class HomeController extends Controller
         $caixas = $caixaModel->ativos($this->idEmpresa);
         $sessaoCaixaAtual = $caixaSessaoModel->sessaoAbertaDoUsuario($this->idEmpresa, $this->idUsuario);
         $caixasOnline = [];
+        $resumoCaixaAtual = $sessaoCaixaAtual
+            ? (new \App\Services\Caixa\FechamentoCaixaService())->resumo($this->idEmpresa, $sessaoCaixaAtual)
+            : null;
+        $movimentosCaixaAtual = $sessaoCaixaAtual
+            ? (new \App\Models\CaixaMovimento())->daSessao($this->idEmpresa, (int) $sessaoCaixaAtual->id)
+            : [];
 
         if ($sessaoCaixaAtual) {
             Session::set('idCaixaSessao', $sessaoCaixaAtual->id);
@@ -88,7 +94,7 @@ class HomeController extends Controller
             'valorVendasPorDia', 'totalVendasPorUsuariosNoMes',
             'clientesCadastrados', 'produtosCadastrados',
             'produtosMaisVendidosNoMes', 'vendasPorMesNoAno',
-            'caixas', 'sessaoCaixaAtual', 'caixasOnline'
+            'caixas', 'sessaoCaixaAtual', 'caixasOnline', 'resumoCaixaAtual', 'movimentosCaixaAtual'
         ));
     }
 }

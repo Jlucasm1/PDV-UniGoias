@@ -56,7 +56,7 @@ class GerarRelatorioDeVendasPorPeriodoXlsService
             $dados[] = [
                 $venda->nomeUsuario,
                 ($venda->preco != 0) ? 'R$ ' . number_format($venda->preco, 2, ',', '.') : 'Não consta',
-                (!is_null($venda->quantidade)) ? $venda->quantidade : 'Não consta',
+                (!is_null($venda->quantidade)) ? (float) $venda->quantidade : 'Não consta',
                 'R$ ' . number_format($venda->valor, 2, ',', '.'),
                 $venda->legenda,
                 $venda->hora,

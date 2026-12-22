@@ -134,6 +134,10 @@ $isSuperAdmin = $perfilAtual === ConfigPerfil::superAdmin();
                                 <p>Última atividade: <strong><?= !empty($caixa->ultima_atividade_em) ? date('d/m/Y H:i', strtotime($caixa->ultima_atividade_em)) : 'Sem atividade' ?></strong></p>
                                 <p>Vendas: <strong><?= (int) ($caixa->quantidade_vendas ?? 0) ?></strong></p>
                                 <p>Faturamento: <strong>R$ <?= real($caixa->faturamento ?? 0) ?></strong></p>
+                                <p>Recebido do crediário: <strong>R$ <?= real($caixa->recebido_crediario ?? 0) ?></strong></p>
+                                <?php if (!empty($caixa->id_caixa_sessao)): ?>
+                                    <p><a href="<?= BASEURL ?>/caixa/fechamento/<?= (int) $caixa->id_caixa_sessao ?>">Ver conferência / sangria</a></p>
+                                <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
                         <?php if (empty($caixasOnline)): ?>
@@ -165,12 +169,18 @@ $isSuperAdmin = $perfilAtual === ConfigPerfil::superAdmin();
                                 <p>Valor de abertura: <strong>R$ <?= real($sessaoCaixaAtual->valor_abertura ?? 0) ?></strong></p>
                                 <p>Vendas no caixa: <strong><?= (int) ($sessaoCaixaAtual->quantidade_vendas ?? 0) ?></strong></p>
                                 <p>Faturamento acumulado: <span class="caixa-kpi">R$ <?= real($sessaoCaixaAtual->faturamento ?? 0) ?></span></p>
+                                <?php if (!empty($resumoCaixaAtual)): ?>
+                                    <h6 style="margin-top:12px"><i class="fas fa-clipboard-check"></i> Conferência para o fechamento</h6>
+                                    <?php $resumo = $resumoCaixaAtual; include BASE_PATH . '/App/Views/caixa/_resumo.php'; ?>
+                                <?php endif; ?>
+                                <?php $movimentos = $movimentosCaixaAtual ?? []; include BASE_PATH . '/App/Views/caixa/_movimentos.php'; ?>
+                                <a href="<?= BASEURL ?>/caixa/fechamentos" class="btn btn-sm btn-outline-secondary"><i class="fas fa-list"></i> Meus fechamentos</a>
                             </div>
                             <div class="col-md-4">
                                 <form method="post" action="<?= BASEURL ?>/caixa/fechar">
                                     <input type="hidden" name="_token" value="<?= TOKEN ?>"/>
                                     <div class="form-group">
-                                        <label for="valor_fechamento">Valor no fechamento</label>
+                                        <label for="valor_fechamento">Dinheiro contado na gaveta</label>
                                         <input type="text" class="form-control campo-moeda" id="valor_fechamento" name="valor_fechamento" placeholder="R$ 0,00">
                                     </div>
                                     <div class="form-group">
@@ -181,6 +191,7 @@ $isSuperAdmin = $perfilAtual === ConfigPerfil::superAdmin();
                                         <i class="fas fa-door-closed"></i> Fechar Caixa
                                     </button>
                                 </form>
+                                <?php $idSessaoMovimento = (int) $sessaoCaixaAtual->id; $voltarMovimento = 'home'; include BASE_PATH . '/App/Views/caixa/_formMovimento.php'; ?>
                             </div>
                         </div>
                     <?php else: ?>

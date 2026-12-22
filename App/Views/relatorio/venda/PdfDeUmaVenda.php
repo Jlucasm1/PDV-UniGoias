@@ -74,7 +74,7 @@
             <tr <?php echo $styleTd;?>>
                 <td><?php echo $i;?></td>
                 <td><?php echo stringAbreviation($venda->produtoNome, 15, '...');?></td>
-                <td><?php echo $venda->quantidade;?></td>
+                <td><?php echo formataQuantidade($venda->quantidade) . (!empty($venda->unidade) ? ' ' . e($venda->unidade) : '');?></td>
                 <td><?php echo 'R$ ' . real($venda->valor);?></td>
                 <td><?php echo 'R$ ' . real($venda->preco);?></td>
                 <td>

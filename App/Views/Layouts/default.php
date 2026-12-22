@@ -7,7 +7,7 @@ $idEmpresaSessao = Session::get('idEmpresa');
 $configPdv = !empty($idEmpresaSessao) ? (new ConfigPdv())->configPdv($idEmpresaSessao) : (object) [];
 $appName   = $_ENV['APPLICATION_NAME'] ?? 'PDV MASTER';
 $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '/' . ltrim($rota, '/'));
-// Vendedor só acessa a consulta de preços e o catálogo
+// Vendedor: frente de caixa e catálogo (sem cadastros de usuários)
 $somenteCatalogo = (int) Session::get('idPerfil') === ConfigPerfil::vendedor();
 $assetVersion = '20261104b';
 ?>
@@ -193,7 +193,7 @@ $assetVersion = '20261104b';
     <!-- Sidebar -->
     <div class="sidebar" id="app-sidebar" data-color="blue" data-active-color="primary">
         <div class="logo">
-            <a href="<?= $tabUrl($somenteCatalogo ? 'catalogo' : 'home') ?>" class="simple-text logo-normal">
+            <a href="<?= $tabUrl('home') ?>" class="simple-text logo-normal">
                 <i class="fas fa-cash-register" style="color:#90CAF9"></i>
                 &nbsp;<?= htmlspecialchars($appName) ?>
             </a>
@@ -214,7 +214,7 @@ $assetVersion = '20261104b';
                             <span class="navbar-toggler-bar bar3"></span>
                         </button>
                     </div>
-                    <a class="navbar-brand" href="<?= $tabUrl($somenteCatalogo ? 'catalogo' : 'usuario') ?>">
+                    <a class="navbar-brand" href="<?= $tabUrl($somenteCatalogo ? 'home' : 'usuario') ?>">
                         <?php $imgPerfil = Session::get('imagem'); ?>
                         <?php if ($imgPerfil): ?>
                             <img class="avatar-perfil" src="<?= BASEURL . '/' . $imgPerfil ?>">

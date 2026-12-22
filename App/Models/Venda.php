@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Schema\FrenteCaixaSchema;
 use System\Model\Model;
 
 class Venda extends Model
@@ -12,6 +13,18 @@ class Venda extends Model
     public function __construct()
     {
         parent::__construct();
+        FrenteCaixaSchema::garantir();
+    }
+
+    /**
+     * Item de venda ativo da empresa, bloqueado para cancelamento.
+     */
+    public function itemAtivoDaEmpresa(int $idEmpresa, int $idVenda): ?object
+    {
+        return $this->prepareGetOne(
+            "SELECT * FROM vendas WHERE id = ? AND id_empresa = ? AND deleted_at IS NULL FOR UPDATE",
+            [$idVenda, $idEmpresa]
+        );
     }
 
     public function seJaExisteCodigoDeVenda(string $codigo, int $idEmpresa): bool

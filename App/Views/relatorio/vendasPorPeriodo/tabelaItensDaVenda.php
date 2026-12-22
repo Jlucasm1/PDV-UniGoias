@@ -113,7 +113,7 @@ $vendas = $vendas ?? $itens ?? [];
                     </td>
 
                     <?php if (!is_null($venda->quantidade)): ?>
-                        <td><?php echo $venda->quantidade; ?></td>
+                        <td><?php echo formataQuantidade($venda->quantidade) . (!empty($venda->unidade) ? ' ' . e($venda->unidade) : ''); ?></td>
                     <?php else: ?>
                         <td><small>Não consta</small></td>
                     <?php endif; ?>

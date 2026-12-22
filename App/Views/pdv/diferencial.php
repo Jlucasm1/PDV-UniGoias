@@ -6,6 +6,10 @@ use System\HtmlComponents\Modal\Modal;
 
 ?>
 <?php $GLOBALS['pdv_diferencial'] = true; ?>
+<?php $clientes = $clientes ?? []; ?>
+<script src="<?php echo BASEURL; ?>/js/venda/frenteCaixaAgro.js"></script>
+<script>window.PDV_TOKEN = <?php echo json_encode(TOKEN); ?>;
+window.PDV_ID_MEIO_CREDIARIO = <?php echo (int) ($idMeioCrediario ?? 0); ?>;</script>
 <style type="text/css">
     .imagem-perfil {
         width: 30px;
@@ -186,9 +190,9 @@ use System\HtmlComponents\Modal\Modal;
                     onkeyup="pesquisarProdutoPorNome($(this).val())">
                 </div>
                 <div class="col-md-6">
-                    <input type="text" class="form-control" placeholder="Pesquise por código de barras..."
-                    onkeyup="pesquisarProdutoPorCodigoDeBarras($(this).val())"
-                    onkeypress="pesquisarProdutoPorCodigoDeBarras($(this).val())">
+                    <input type="text" class="form-control" id="leitor-codigo-diferencial" autocomplete="off" autofocus
+                    placeholder="Bipe o código e Enter (2,5*código para quantidade) · F2"
+                    onkeyup="if (event.key !== 'Enter') pesquisarProdutoPorCodigoDeBarras($(this).val())">
                 </div>
             </div>
         </div>
@@ -207,10 +211,37 @@ use System\HtmlComponents\Modal\Modal;
     <div class="card col-lg-4 content-div div-realizar-pagamento">
         <div class="card-body div-card-body-realizar-pagamento">
 
+            <div style="display:flex;justify-content:space-between;font-size:13px">
+                <span>Subtotal</span><span id="subtotal-diferencial">R$ 0,00</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0">
+                <label for="desconto_diferencial" style="margin:0;font-size:13px">Desconto (R$)</label>
+                <input type="text" class="form-control form-control-sm" id="desconto_diferencial" inputmode="decimal"
+                       placeholder="0,00" style="max-width:120px;text-align:right" onchange="aplicarDescontoDiferencial()">
+            </div>
+            <div style="text-align:right;margin-top:-4px"><small id="desconto-maximo-diferencial" style="opacity:.7"></small></div>
             <span>Total</span> <br>
-            <input type="text" class="form-control" id="b-mostra-valor-total" readonly placeholder="R$ 00,00">
-
+            <input type="text" class="form-control" id="b-mostra-valor-total" readonly placeholder="R$ 00,00"
+                   style="font-size:22px;font-weight:bold">
             <hr>
+            <div class="form-group">
+                <label for="id_cliente_diferencial">Cliente / produtor <small style="opacity:.7">(opcional)</small></label>
+                <select class="form-control" id="id_cliente_diferencial">
+                    <option value="">Consumidor não identificado</option>
+                    <?php foreach ($clientes as $cliente): ?>
+                        <?php $documentoCliente = ($cliente->cnpj ?? '') ?: ($cliente->cpf ?? ''); ?>
+                        <option value="<?php echo (int) $cliente->id; ?>">
+                            <?php echo e($cliente->nome) . ($documentoCliente ? ' - ' . e($documentoCliente) : ''); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <div class="form-check" style="margin-top:6px;">
+                    <input class="form-check-input" type="checkbox" value="1" id="emitir_nfe_diferencial">
+                    <label class="form-check-label" for="emitir_nfe_diferencial" style="font-size:12px">
+                        Emitir NF-e (modelo 55) em vez de NFC-e <small style="opacity:.7">— automático para cliente com inscrição estadual</small>
+                    </label>
+                </div>
+            </div>
 
             <div class="form-group">
                 <label for="id_meio_pagamento">Meios de pagamento *</label>
@@ -222,6 +253,27 @@ use System\HtmlComponents\Modal\Modal;
                         </option>
                     <?php endforeach; ?>
                 </select>
+            </div>
+
+            <div id="painel-crediario-diferencial" style="display:none;border:1px dashed #8a6d3b;border-radius:10px;padding:10px;margin-bottom:12px;background:#fffdf5">
+                <b><i class="fas fa-handshake"></i> Venda a prazo (crediário)</b>
+                <div id="credito-info-diferencial" style="font-size:12px;margin:6px 0"></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+                    <div>
+                        <label for="crediario_parcelas_diferencial" style="font-size:12px">Parcelas</label>
+                        <input type="number" min="1" max="12" value="1" class="form-control form-control-sm" id="crediario_parcelas_diferencial">
+                    </div>
+                    <div>
+                        <label for="crediario_vencimento_diferencial" style="font-size:12px">1º vencimento</label>
+                        <input type="date" class="form-control form-control-sm" id="crediario_vencimento_diferencial">
+                    </div>
+                    <div>
+                        <label for="crediario_intervalo_diferencial" style="font-size:12px">A cada (dias)</label>
+                        <input type="number" min="1" max="365" value="30" class="form-control form-control-sm" id="crediario_intervalo_diferencial">
+                    </div>
+                </div>
+                <small style="opacity:.75">Venda para a safra: 1 parcela com o vencimento na data da colheita.</small>
+                <div id="crediario-previa-diferencial" style="font-size:12px;margin-top:6px"></div>
             </div>
 
             <div class="form-group" id="div-valor-recebido" style="display:none">
@@ -277,7 +329,7 @@ use System\HtmlComponents\Modal\Modal;
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="titulo-cupom-fiscal"><i class="fas fa-file-invoice"></i> Nota fiscal emitida (mock)</h5>
+                <h5 class="modal-title" id="titulo-cupom-fiscal"><i class="fas fa-receipt"></i> Comprovante de venda</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Fechar">
                     <span aria-hidden="true">&times;</span>
                 </button>

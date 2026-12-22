@@ -109,6 +109,24 @@ function formataValorMoedaParaGravacao(string $valor): string
     return $valor;
 }
 
+/**
+ * Lê configuração do .env (ou variável de ambiente) com valor padrão.
+ */
+function envConfig(string $chave, mixed $padrao = null): mixed
+{
+    $valor = $_ENV[$chave] ?? getenv($chave);
+    return ($valor === false || $valor === null || $valor === '') ? $padrao : $valor;
+}
+
+/**
+ * Quantidade em pt-BR sem zeros à direita: 2 -> "2", 2.5 -> "2,5", 0.125 -> "0,125".
+ */
+function formataQuantidade(float|string|null $quantidade): string
+{
+    $texto = number_format((float) $quantidade, 3, ',', '.');
+    return rtrim(rtrim($texto, '0'), ',');
+}
+
 function timestamp(): string
 {
     return date('Y-m-d H:i:s');

@@ -11,6 +11,7 @@ $vendasGeralDoDia = $vendasGeralDoDia ?? [];
 $usuarios = $usuarios ?? [];
 $meiosPagamentos = $meiosPagamentos ?? [];
 $produtos = $produtos ?? [];
+$clientes = $clientes ?? [];
 $pdvPadraoRoutes = [
     'adicionar' => BASEURL . '/pdvPadrao/colocarProdutosNaMesa',
     'mesa' => BASEURL . '/pdvPadrao/obterProdutosDaMesa',
@@ -18,10 +19,14 @@ $pdvPadraoRoutes = [
     'retirar' => BASEURL . '/pdvPadrao/retirarProdutoDaMesa',
     'total' => BASEURL . '/pdvPadrao/obterValorTotalDosProdutosNaMesa',
     'troco' => BASEURL . '/pdvPadrao/calcularTroco',
+    'codigo' => BASEURL . '/pdvPadrao/adicionarPorCodigo',
+    'desconto' => BASEURL . '/pdvPadrao/aplicarDesconto',
     'save' => Session::appendTabToUrl(BASEURL . '/pdvPadrao/save'),
 ];
-$ultimaNotaFiscalMock = Session::get('ultima_nota_fiscal_mock');
-Session::delete('ultima_nota_fiscal_mock');
+$idMeioCrediario = (int) ($idMeioCrediario ?? 0);
+$pdvPadraoRoutes['credito'] = BASEURL . '/pdvPadrao/creditoCliente';
+$ultimoComprovante = Session::get('ultimo_comprovante');
+Session::delete('ultimo_comprovante');
 
 ?>
 <style type="text/css">
@@ -130,9 +135,9 @@ Session::delete('ultima_nota_fiscal_mock');
 
             <div class="pdv-quick-toolbar">
                 <div class="form-group" style="margin-bottom:0;">
-                    <label for="busca_produto_padrao">Buscar produto</label>
-                    <input type="text" class="form-control" id="busca_produto_padrao"
-                           placeholder="Digite nome ou código de barras">
+                    <label for="busca_produto_padrao">Código de barras / buscar produto <small style="opacity:.7">(F2)</small></label>
+                    <input type="text" class="form-control" id="busca_produto_padrao" autocomplete="off" autofocus
+                           placeholder="Bipe o código e Enter · 2,5*código para quantidade · ou digite o nome">
                 </div>
 
                 <div class="form-group" style="margin-bottom:0;">
@@ -143,7 +148,7 @@ Session::delete('ultima_nota_fiscal_mock');
                             <option value="<?php echo $produto->id; ?>"
                                     data-nome="<?php echo e(mb_strtolower(normalizaTexto($produto->nome), 'UTF-8')); ?>"
                                     data-codigo="<?php echo e(mb_strtolower(normalizaTexto((string) ($produto->codigo ?? '')), 'UTF-8')); ?>">
-                                <?php echo e($produto->nome); ?> - R$ <?php echo real($produto->preco); ?>
+                                <?php echo e($produto->nome); ?> - R$ <?php echo real($produto->preco); ?>/<?php echo e($produto->unidade ?? 'UN'); ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -160,7 +165,10 @@ Session::delete('ultima_nota_fiscal_mock');
                     <button type="button" class="pdv-quick-item"
                             onclick="colocarProdutosNoCaixaPadrao(<?php echo $produto->id; ?>, '<?php echo $esgotado ? 'esgotado' : 'ok'; ?>')">
                         <strong><?php echo e($produto->nome); ?></strong>
-                        <small>R$ <?php echo real($produto->preco); ?></small>
+                        <small>R$ <?php echo real($produto->preco); ?>/<?php echo e($produto->unidade ?? 'UN'); ?></small>
+                        <?php if ((float) ($produto->preco_atacado ?? 0) > 0 && (float) ($produto->qtd_minima_atacado ?? 0) > 0): ?>
+                            <small style="color:#2e7d32;">Atacado R$ <?php echo real($produto->preco_atacado); ?> (≥ <?php echo formataQuantidade($produto->qtd_minima_atacado); ?>)</small>
+                        <?php endif; ?>
                         <?php if ($esgotado): ?>
                             <small style="color:#c62828;">Sem estoque</small>
                         <?php endif; ?>
@@ -199,8 +207,36 @@ Session::delete('ultima_nota_fiscal_mock');
                 <input type="hidden" name="troco" id="troco_padrao_hidden" value="">
 
                 <div class="pdv-total-box">
+                    <div style="display:flex;justify-content:space-between;font-size:13px">
+                        <span>Subtotal</span><span id="subtotal-padrao">R$ 0,00</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0">
+                        <label for="desconto_padrao" style="margin:0;font-size:13px">Desconto (R$)</label>
+                        <input type="text" class="form-control form-control-sm" id="desconto_padrao" inputmode="decimal"
+                               placeholder="0,00" style="max-width:120px;text-align:right" onchange="aplicarDescontoPadrao()">
+                    </div>
+                    <div style="text-align:right;margin-top:-4px"><small id="desconto-maximo-padrao" style="opacity:.7"></small></div>
                     <label for="b-mostra-valor-total-padrao">Total da venda</label>
-                    <input type="text" class="form-control" id="b-mostra-valor-total-padrao" readonly placeholder="R$ 0,00">
+                    <input type="text" class="form-control" id="b-mostra-valor-total-padrao" readonly placeholder="R$ 0,00"
+                           style="font-size:22px;font-weight:bold">
+                </div>
+                <div class="form-group" style="margin-top:12px;">
+                    <label for="id_cliente_padrao">Cliente / produtor <small style="opacity:.7">(opcional)</small></label>
+                    <select class="form-control" name="id_cliente" id="id_cliente_padrao">
+                        <option value="">Consumidor não identificado</option>
+                        <?php foreach ($clientes as $cliente): ?>
+                            <?php $documentoCliente = ($cliente->cnpj ?? '') ?: ($cliente->cpf ?? ''); ?>
+                            <option value="<?php echo (int) $cliente->id; ?>">
+                                <?php echo e($cliente->nome) . ($documentoCliente ? ' - ' . e($documentoCliente) : ''); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <div class="form-check" style="margin-top:6px;">
+                        <input class="form-check-input" type="checkbox" name="emitir_nfe" value="1" id="emitir_nfe_padrao">
+                        <label class="form-check-label" for="emitir_nfe_padrao" style="font-size:12px">
+                            Emitir NF-e (modelo 55) em vez de NFC-e <small style="opacity:.7">— automático para cliente com inscrição estadual</small>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="form-group" style="margin-top:12px;">
@@ -215,7 +251,7 @@ Session::delete('ultima_nota_fiscal_mock');
                 </div>
 
                 <div class="form-group">
-                    <label for="id_meio_pagamento_padrao">Meio de pagamento *</label>
+                    <label for="id_meio_pagamento_padrao">Meio de pagamento * <small style="opacity:.7">(F4)</small></label>
                     <select class="form-control" name="id_meio_pagamento" id="id_meio_pagamento_padrao" onchange="handlePagamentoPadrao()">
                         <option value="selecione">Selecione</option>
                         <?php foreach ($meiosPagamentos as $pagamento): ?>
@@ -226,6 +262,26 @@ Session::delete('ultima_nota_fiscal_mock');
                     </select>
                 </div>
 
+                <div id="painel-crediario-padrao" style="display:none;border:1px dashed #8a6d3b;border-radius:10px;padding:10px;margin-bottom:12px;background:#fffdf5">
+                    <b><i class="fas fa-handshake"></i> Venda a prazo (crediário)</b>
+                    <div id="credito-info-padrao" style="font-size:12px;margin:6px 0"></div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+                        <div>
+                            <label for="crediario_parcelas_padrao" style="font-size:12px">Parcelas</label>
+                            <input type="number" min="1" max="12" value="1" class="form-control form-control-sm" name="crediario_parcelas" id="crediario_parcelas_padrao">
+                        </div>
+                        <div>
+                            <label for="crediario_vencimento_padrao" style="font-size:12px">1º vencimento</label>
+                            <input type="date" class="form-control form-control-sm" name="crediario_primeiro_vencimento" id="crediario_vencimento_padrao">
+                        </div>
+                        <div>
+                            <label for="crediario_intervalo_padrao" style="font-size:12px">A cada (dias)</label>
+                            <input type="number" min="1" max="365" value="30" class="form-control form-control-sm" name="crediario_intervalo_dias" id="crediario_intervalo_padrao">
+                        </div>
+                    </div>
+                    <small style="opacity:.75">Venda para a safra: 1 parcela com o vencimento na data da colheita.</small>
+                    <div id="crediario-previa-padrao" style="font-size:12px;margin-top:6px"></div>
+                </div>
                 <div class="form-group" id="div-valor-recebido-padrao" style="display:none;">
                     <label for="valor_recebido_padrao" id="label-valor-pago-padrao">Valor pago</label>
                     <input type="text" class="form-control campo-moeda" id="valor_recebido_padrao" name="valor_recebido"
@@ -322,7 +378,7 @@ Session::delete('ultima_nota_fiscal_mock');
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="titulo-cupom-fiscal-padrao"><i class="fas fa-file-invoice"></i> Nota fiscal emitida (mock)</h5>
+                <h5 class="modal-title" id="titulo-cupom-fiscal-padrao"><i class="fas fa-receipt"></i> Comprovante de venda</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Fechar">
                     <span aria-hidden="true">&times;</span>
                 </button>
@@ -339,9 +395,13 @@ Session::delete('ultima_nota_fiscal_mock');
 </div>
 
 <script src="<?php echo BASEURL; ?>/assets/js/core/jquery.min.js"></script>
+<script src="<?php echo BASEURL; ?>/js/venda/frenteCaixaAgro.js"></script>
 <script type="text/javascript">
     const PDV_PADRAO_ROUTES = <?php echo json_encode($pdvPadraoRoutes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
-    const ULTIMA_NOTA_FISCAL_MOCK = <?php echo json_encode($ultimaNotaFiscalMock, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+    const PDV_PADRAO_TOKEN = <?php echo json_encode(TOKEN); ?>;
+    const ULTIMO_COMPROVANTE = <?php echo json_encode($ultimoComprovante, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+    const ID_MEIO_CREDIARIO = <?php echo $idMeioCrediario; ?>;
+    let crediarioPadrao = null;
 
     function pdvPadraoUrl(path) {
         if (typeof appendTabToUrl === 'function') {
@@ -354,9 +414,39 @@ Session::delete('ultima_nota_fiscal_mock');
         obterProdutosNoCaixaPadrao();
         obterValorTotalDosProdutosNoCaixaPadrao();
         handlePagamentoPadrao();
-        if (ULTIMA_NOTA_FISCAL_MOCK) {
-            abrirModalCupomFiscalPadrao(ULTIMA_NOTA_FISCAL_MOCK);
+        if (ULTIMO_COMPROVANTE) {
+            abrirModalCupomFiscalPadrao(ULTIMO_COMPROVANTE);
         }
+
+        crediarioPadrao = fcLigarCrediario({
+            meio: '#id_meio_pagamento_padrao',
+            cliente: '#id_cliente_padrao',
+            painel: '#painel-crediario-padrao',
+            parcelas: '#crediario_parcelas_padrao',
+            vencimento: '#crediario_vencimento_padrao',
+            intervalo: '#crediario_intervalo_padrao',
+            info: '#credito-info-padrao',
+            previa: '#crediario-previa-padrao',
+            idMeioCrediario: ID_MEIO_CREDIARIO,
+            urlCredito: function (id) { return pdvPadraoUrl(PDV_PADRAO_ROUTES.credito + '/' + id); }
+        });
+
+        fcLigarLeitorDeCodigo('#busca_produto_padrao', pdvPadraoUrl(PDV_PADRAO_ROUTES.codigo), PDV_PADRAO_TOKEN, function (item) {
+            renderizarOuAtualizarProdutoNoCaixaPadrao(item);
+            obterValorTotalDosProdutosNoCaixaPadrao();
+            calcularTrocoPadrao();
+            $('#produto_rapido_id option').prop('hidden', false);
+        });
+
+        $(document).on('keydown', function (evento) {
+            if (evento.key === 'F2') {
+                evento.preventDefault();
+                $('#busca_produto_padrao').focus().select();
+            } else if (evento.key === 'F4') {
+                evento.preventDefault();
+                $('#id_meio_pagamento_padrao').focus();
+            }
+        });
 
         $('#busca_produto_padrao').on('input', function () {
             const termo = ($(this).val() || '').toLowerCase();
@@ -380,75 +470,12 @@ Session::delete('ultima_nota_fiscal_mock');
 
     function abrirModalCupomFiscalPadrao(nota) {
         window.__cupomFiscalPadraoAtual = nota;
-        $("#cupom-fiscal-body-padrao").html(montarHtmlCupomPadrao(nota));
+        $("#cupom-fiscal-body-padrao").html(fcMontarComprovante(nota));
         $("#modal-cupom-fiscal-padrao").modal({ backdrop: 'static' });
     }
 
-    function montarHtmlCupomPadrao(nota) {
-        var totais = nota && nota.totais ? nota.totais : {};
-        var impostos = nota && nota.impostos && nota.impostos.valores ? nota.impostos.valores : {};
-        var aliquotas = nota && nota.impostos && nota.impostos.aliquotas ? nota.impostos.aliquotas : {};
-        var itens = nota && nota.itens ? nota.itens : [];
-        var emitente = nota && nota.emitente ? nota.emitente : {};
-        var consumidor = nota && nota.consumidor ? nota.consumidor : {};
-        var html = "<div id='printable-cupom-fiscal-padrao' style='font-family:Arial,sans-serif;font-size:12px;color:#222;max-width:760px;margin:0 auto'>";
-        html += "<div style='border:1px solid #222;padding:10px'>";
-        html += "<div style='text-align:center;border-bottom:1px solid #222;padding-bottom:8px;margin-bottom:8px'>";
-        html += "<div style='font-size:16px;font-weight:bold;text-transform:uppercase'>" + nfEscapePadrao(emitente.nome || 'Empresa não informada') + "</div>";
-        html += "<div>" + nfEscapePadrao(emitente.municipio || 'Goiânia') + " - " + nfEscapePadrao(emitente.uf || 'GO') + (emitente.telefone ? " | Tel: " + nfEscapePadrao(emitente.telefone) : "") + "</div>";
-        if (emitente.email) html += "<div>" + nfEscapePadrao(emitente.email) + "</div>";
-        html += "</div>";
-        html += "<div style='text-align:center;margin-bottom:8px'>";
-        html += "<div style='font-weight:bold;font-size:14px'>DOCUMENTO AUXILIAR DA NOTA FISCAL DE CONSUMIDOR ELETRÔNICA</div>";
-        html += "<div style='font-size:11px'>Emissão em ambiente de homologação - sem valor fiscal</div>";
-        html += "</div>";
-        html += "<div style='display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px'>";
-        html += "<div style='border:1px solid #999;padding:6px'><b>Modelo</b><br>" + nfEscapePadrao(nota.modelo || 'NFC-e') + "</div>";
-        html += "<div style='border:1px solid #999;padding:6px'><b>Série</b><br>" + nfEscapePadrao(nota.serie || '-') + "</div>";
-        html += "<div style='border:1px solid #999;padding:6px'><b>Número</b><br>" + nfEscapePadrao(nota.numero_nf || '-') + "</div>";
-        html += "</div>";
-        html += "<div style='border:1px solid #999;padding:6px;margin-bottom:8px'><b>Chave de acesso</b><br><span style='font-size:11px;word-break:break-word'>" + nfFormatarChavePadrao(nota.chave_acesso || '') + "</span></div>";
-        html += "<div style='border:1px solid #999;padding:6px;margin-bottom:8px'><b>Consumidor</b><br>" + nfEscapePadrao(consumidor.nome || 'Consumidor não identificado') + "</div>";
-        html += "<table style='width:100%;border-collapse:collapse;margin-bottom:8px' border='1' cellpadding='5'><thead><tr style='background:#f1f3f5'><th style='text-align:left'>Descrição</th><th style='width:70px'>Qtd</th><th style='width:100px;text-align:right'>Valor</th></tr></thead><tbody>";
-        for (var i = 0; i < itens.length; i++) {
-            var item = itens[i] || {};
-            html += "<tr><td>" + nfEscapePadrao(item.produto || '-') + "</td><td style='text-align:center'>" + nfEscapePadrao(item.quantidade || 0) + "</td><td style='text-align:right'>R$ " + formatarMoedaCupomPadrao(item.total || 0) + "</td></tr>";
-        }
-        html += "</tbody></table>";
-        html += "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'>";
-        html += "<div style='border:1px solid #999;padding:8px'><b>Tributos incidentes</b><br>ICMS (" + nfEscapePadrao(aliquotas.icms || 0) + "%): R$ " + formatarMoedaCupomPadrao(impostos.icms || 0) + "<br>PIS (" + nfEscapePadrao(aliquotas.pis || 0) + "%): R$ " + formatarMoedaCupomPadrao(impostos.pis || 0) + "<br>COFINS (" + nfEscapePadrao(aliquotas.cofins || 0) + "%): R$ " + formatarMoedaCupomPadrao(impostos.cofins || 0) + "</div>";
-        html += "<div style='border:1px solid #999;padding:8px'><b>Totais</b><br>Produtos: R$ " + formatarMoedaCupomPadrao(totais.total_produtos || 0) + "<br>Tributos: R$ " + formatarMoedaCupomPadrao(totais.total_impostos || 0) + "<br><span style='font-size:14px'><b>Total da NF: R$ " + formatarMoedaCupomPadrao(totais.total_nota || 0) + "</b></span></div>";
-        html += "</div>";
-        html += "<div style='text-align:center;margin-top:10px;font-size:11px'>Consulta não disponível para documento simulado. Goiânia - GO | " + nfEscapePadrao(nota.emitida_em || '-') + "</div>";
-        html += "</div></div>";
-        return html;
-    }
-
     function imprimirCupomFiscalPadrao() {
-        var cupom = window.__cupomFiscalPadraoAtual;
-        if (!cupom) return;
-        var conteudo = montarHtmlCupomPadrao(cupom);
-        var janela = window.open('', '_blank');
-        if (!janela) return;
-        janela.document.write("<html><head><title>Nota fiscal</title></head><body>" + conteudo + "</body></html>");
-        janela.document.close();
-        janela.focus();
-        janela.print();
-    }
-
-    function formatarMoedaCupomPadrao(valor) {
-        return Number(valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    function nfEscapePadrao(valor) {
-        return String(valor == null ? '' : valor).replace(/[&<>"']/g, function (s) {
-            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[s];
-        });
-    }
-
-    function nfFormatarChavePadrao(chave) {
-        chave = String(chave || '').replace(/\D/g, '');
-        return chave ? nfEscapePadrao(chave.replace(/(.{4})/g, '$1 ').trim()) : '-';
+        fcImprimirComprovante(window.__cupomFiscalPadraoAtual);
     }
 
     function colocarProdutosNoCaixaPadrao(id, estoque) {
@@ -492,9 +519,9 @@ Session::delete('ultima_nota_fiscal_mock');
         } else {
             t += "<td><img class='imagem-perfil' src='" + getDomain() + "/" + value.imagem + "'></td>";
         }
-        t += "<td>" + value.produto + "</td>";
-        t += "<td class='hidden-when-mobile'>" + real(value.preco) + "</td>";
-        t += "<td><input type='number' class='campo-quantidade' value='" + value.quantidade + "' onchange=\"alterarQuantidadeNoCaixaPadrao(" + value.id + ", this.value, $(this))\"></td>";
+        t += "<td>" + fcCelulaProduto(value) + "</td>";
+        t += "<td class='hidden-when-mobile'>" + fcCelulaPreco(value) + "</td>";
+        t += "<td>" + fcInputQuantidade(value, 'alterarQuantidadeNoCaixaPadrao') + "</td>";
         t += "<td>" + real(value.total) + "</td>";
         t += "<td><button type='button' class='btn-sm btn-link' onclick='retirarProdutoNoCaixaPadrao(" + value.id + ", this)'><i class='fas fa-times' style='color:#cc0000;font-size:18px'></i></button></td>";
         t += "</tr>";
@@ -532,20 +559,20 @@ Session::delete('ultima_nota_fiscal_mock');
     }
 
     function alterarQuantidadeNoCaixaPadrao(id, quantidade, element) {
-        quantidade = Number(quantidade);
-        if (quantidade <= 0) {
-            element.val(1);
+        var normalizada = fcNormalizarQtd(quantidade);
+        if (!normalizada) {
+            element.val(element.data('anterior'));
+            modalValidacao('Validação', 'Informe uma quantidade maior que zero.');
             return;
         }
-
-        $.get(pdvPadraoUrl(PDV_PADRAO_ROUTES.quantidade + "/" + id + "/" + quantidade), function (data) {
+        $.get(pdvPadraoUrl(PDV_PADRAO_ROUTES.quantidade + "/" + id + "/" + normalizada), function (data) {
             var obj = parseJsonSeguroPadrao(data);
-            if (obj && obj.quantidade_insuficiente == true) {
-                modalValidacao('Estoque', 'Este produto tem apenas ' + obj.unidades + ' unidades em estoque.');
-                element.val(obj.unidades);
+            if (!obj || obj.status === false) {
+                element.val(element.data('anterior'));
+                modalValidacao('Quantidade', fcEscape(obj && obj.message ? obj.message : 'Não foi possível alterar a quantidade.'));
                 return;
             }
-            obterProdutosNoCaixaPadrao();
+            renderizarOuAtualizarProdutoNoCaixaPadrao(obj.item);
             obterValorTotalDosProdutosNoCaixaPadrao();
             calcularTrocoPadrao();
         });
@@ -562,8 +589,25 @@ Session::delete('ultima_nota_fiscal_mock');
 
     function obterValorTotalDosProdutosNoCaixaPadrao() {
         $.get(pdvPadraoUrl(PDV_PADRAO_ROUTES.total), function (data) {
-            var total = parseJsonSeguroPadrao(data) || { total: 0 };
-            $("#b-mostra-valor-total-padrao").val(real(total.total || 0));
+            fcRenderizarTotais(parseJsonSeguroPadrao(data) || { total: 0 }, {
+                total: '#b-mostra-valor-total-padrao',
+                subtotal: '#subtotal-padrao',
+                desconto: '#desconto_padrao',
+                descontoMaximo: '#desconto-maximo-padrao'
+            });
+        });
+    }
+
+    function aplicarDescontoPadrao() {
+        fcAplicarDesconto(pdvPadraoUrl(PDV_PADRAO_ROUTES.desconto), $('#desconto_padrao').val(), PDV_PADRAO_TOKEN, function (totais) {
+            fcRenderizarTotais(totais, {
+                total: '#b-mostra-valor-total-padrao',
+                subtotal: '#subtotal-padrao',
+                desconto: '#desconto_padrao',
+                descontoMaximo: '#desconto-maximo-padrao'
+            });
+            $('#desconto_padrao').val(Number(totais.desconto) > 0 ? Number(totais.desconto).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
+            calcularTrocoPadrao();
         });
     }
 
@@ -629,6 +673,11 @@ Session::delete('ultima_nota_fiscal_mock');
     function validarVendaPadrao() {
         if ($("#id_meio_pagamento_padrao").val() == 'selecione') {
             modalValidacao('Validação', 'Selecione um meio de pagamento.');
+            return false;
+        }
+        var erroCrediario = crediarioPadrao ? crediarioPadrao.validar() : null;
+        if (erroCrediario) {
+            modalValidacao('Crediário', fcEscape(erroCrediario));
             return false;
         }
         if ($("#button-confirmar-venda-padrao").prop('disabled')) {

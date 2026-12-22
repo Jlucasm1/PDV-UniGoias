@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y \
     libpng-dev \
     libjpeg-dev \
     libfreetype6-dev \
+    libxml2-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Configurar locale PT-BR e Timezone
@@ -26,7 +27,7 @@ RUN echo "pt_BR.UTF-8 UTF-8" >> /etc/locale.gen && \
 
 # Instalar extensões do PHP
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg && \
-    docker-php-ext-install pdo pdo_mysql zip gd mysqli
+    docker-php-ext-install pdo pdo_mysql zip gd mysqli soap
 
 # Habilitar mod_rewrite do Apache
 RUN a2enmod rewrite && \

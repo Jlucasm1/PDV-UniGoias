@@ -23,6 +23,10 @@ $route->post('caixa/save', 'CaixaController@save');
 $route->post('caixa/abrir', 'CaixaController@abrir');
 $route->post('caixa/fechar', 'CaixaController@fechar');
 $route->get('caixa/ping', 'CaixaController@ping');
+$route->get('caixa/fechamento/{idSessao}', 'CaixaController@fechamento');
+$route->get('caixa/fechamentos', 'CaixaController@fechamentos');
+$route->post('caixa/movimento', 'CaixaController@movimento');
+$route->get('caixa/comprovanteMovimento/{id}', 'CaixaController@comprovanteMovimento');
 
 // ---- Usuários ----------------------------------------------------
 $route->get('usuario',                                         'UsuarioController@index');
@@ -43,6 +47,9 @@ $route->get('pdvPadrao/alterarAquantidadeDeUmProdutoNaMesa/{idProduto}/{quantida
 $route->get('pdvPadrao/retirarProdutoDaMesa/{idProduto}', 'PdvPadraoController@retirarProdutoDaMesa');
 $route->get('pdvPadrao/obterValorTotalDosProdutosNaMesa', 'PdvPadraoController@obterValorTotalDosProdutosNaMesa');
 $route->get('pdvPadrao/calcularTroco/{valorRecebido}', 'PdvPadraoController@calcularTroco');
+$route->post('pdvPadrao/adicionarPorCodigo', 'PdvPadraoController@adicionarPorCodigo');
+$route->post('pdvPadrao/aplicarDesconto', 'PdvPadraoController@aplicarDesconto');
+$route->get('pdvPadrao/creditoCliente/{idCliente}', 'PdvPadraoController@creditoCliente');
 $route->get('desativarVenda/{idVenda}', 'PdvPadraoController@desativarVenda');
 
 // ---- PDV Diferencial ---------------------------------------------
@@ -57,6 +64,9 @@ $route->get('pdvDiferencial/retirarProdutoDaMesa/{idProduto}', 'PdvDiferencialCo
 $route->post('pdvDiferencial/saveVendasViaSession', 'PdvDiferencialController@saveVendasViaSession');
 $route->get('pdvDiferencial/obterValorTotalDosProdutosNaMesa', 'PdvDiferencialController@obterValorTotalDosProdutosNaMesa');
 $route->get('pdvDiferencial/calcularTroco/{valorRecebido}', 'PdvDiferencialController@calcularTroco');
+$route->post('pdvDiferencial/adicionarPorCodigo', 'PdvDiferencialController@adicionarPorCodigo');
+$route->post('pdvDiferencial/aplicarDesconto', 'PdvDiferencialController@aplicarDesconto');
+$route->get('pdvDiferencial/creditoCliente/{idCliente}', 'PdvDiferencialController@creditoCliente');
 
 // ---- Produtos ----------------------------------------------------
 $route->get('produto',                                              'ProdutoController@index');
@@ -98,6 +108,26 @@ $route->get('catalogo/historico/{idProduto?}',       'CatalogoController@histori
 $route->get('catalogo/permissao',                    'CatalogoController@permissao');
 $route->post('catalogo/conceder',                    'CatalogoController@conceder');
 $route->post('catalogo/revogar',                     'CatalogoController@revogar');
+
+// ---- Crediário (venda a prazo) -----------------------------------
+$route->get('crediario',                       'CrediarioController@index');
+$route->get('crediario/cliente/{idCliente}',   'CrediarioController@cliente');
+$route->post('crediario/receber',              'CrediarioController@receber');
+$route->post('crediario/limite',               'CrediarioController@limite');
+
+// ---- Fiscal (CBS/IBS - Calculadora RTC) ---------------------------
+$route->get('fiscal',                          'FiscalController@index');
+$route->post('fiscal/reprocessar',             'FiscalController@reprocessar');
+$route->post('fiscal/dadosEmpresa',            'FiscalController@dadosEmpresa');
+$route->get('fiscal/xml/{codigoVenda}',        'FiscalController@xml');
+
+// ---- NF-e / NFC-e -------------------------------------------------
+$route->post('fiscal/configNfe',               'FiscalController@configNfe');
+$route->post('fiscal/transmitirPendentes',     'FiscalController@transmitirPendentes');
+$route->post('fiscal/transmitir/{codigoVenda}', 'FiscalController@transmitir');
+$route->post('fiscal/cancelarNota/{codigoVenda}', 'FiscalController@cancelarNota');
+$route->get('fiscal/xmlNota/{codigoVenda}',    'FiscalController@xmlNota');
+$route->get('fiscal/danfe/{codigoVenda}',      'NotaFiscalController@danfe');
 
 // ---- Relatórios --------------------------------------------------
 $route->get('relatorio',                           'RelatorioController@index');

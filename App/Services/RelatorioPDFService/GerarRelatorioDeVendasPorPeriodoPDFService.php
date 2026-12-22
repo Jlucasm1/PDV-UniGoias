@@ -70,7 +70,7 @@ class GerarRelatorioDeVendasPorPeriodoPDFService
                 stringAbreviation(ucfirst((string) ($venda->nomeUsuario ?? 'Nao informado')), 14, '...'),
                 stringAbreviation(ucfirst((string) ($venda->produtoNome ?? 'Nao informado')), 18, '...'),
                 ((float) ($venda->preco ?? 0) > 0) ? 'R$ ' . number_format((float) $venda->preco, 2, ',', '.') : 'Nao consta',
-                (!is_null($venda->quantidade) && $venda->quantidade !== '') ? $venda->quantidade : 'Nao consta',
+                (!is_null($venda->quantidade) && $venda->quantidade !== '') ? formataQuantidade($venda->quantidade) : 'Nao consta',
                 'R$ ' . number_format((float) ($venda->valor ?? 0), 2, ',', '.'),
                 (string) ($venda->legenda ?? 'Nao informado'),
                 (string) (($venda->data ?? '') . ' ' . ($venda->hora ?? ''))

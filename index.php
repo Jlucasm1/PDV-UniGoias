@@ -59,18 +59,27 @@ define('CONTROLLER_NAME', ucfirst($parts[0] ?? 'Login') . 'Controller');
 define('METHOD_NAME',     $parts[1] ?? 'index');
 define('TOKEN', System\Session\Token::generate());
 
+// Vendedor: frente de caixa (início/caixa, PDV, crediário, DANFE da venda) e catálogo/consulta de preços.
+// As demais áreas (cadastros, relatórios, fiscal, configurações) continuam fechadas para ele.
+$rotaVendedorPermitida = static function (array $parts): bool {
+    $prefixo = strtolower($parts[0] ?? '');
+    if (in_array($prefixo, ['', 'login', 'catalogo', 'home', 'caixa', 'pdvpadrao', 'pdvdiferencial', 'crediario'], true)) {
+        return true;
+    }
+    return $prefixo === 'fiscal' && strtolower($parts[1] ?? '') === 'danfe';
+};
 if (System\Session\Session::has('logged')
     && (int) System\Session\Session::get('idPerfil') === App\Config\ConfigPerfil::vendedor()
-    && !in_array(strtolower($parts[0] ?? ''), ['', 'catalogo', 'login'], true)
+    && !$rotaVendedorPermitida($parts)
 ) {
     $ajax = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest' || isset($_SERVER['HTTP_X_TAB_ID']);
     if ($ajax) {
         http_response_code(403);
         header('Content-Type: application/json; charset=UTF-8');
-        echo json_encode(['status' => false, 'message' => 'Vendedor tem acesso apenas ao catálogo e consulta de preços.']);
+        echo json_encode(['status' => false, 'message' => 'Área não disponível para vendedores.']);
         exit;
     }
-    header('Location: ' . System\Session\Session::appendTabToUrl(BASEURL . '/catalogo'));
+    header('Location: ' . System\Session\Session::appendTabToUrl(BASEURL . '/home'));
     exit;
 }
 

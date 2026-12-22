@@ -11,11 +11,10 @@ $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '
 <div class="sidebar-wrapper">
     <ul class="nav">
 
-        <?php if (!$isVendedor): ?>
         <li>
             <a href="<?= $tabUrl('home') ?>" class="<?php currentRouteFromMenu('home', 'inicioBorder') ?>">
                 <i class="fas fa-tachometer-alt"></i>
-                <p>Dashboard</p>
+                <p><?= $isVendedor ? 'Início / Meu Caixa' : 'Dashboard' ?></p>
             </a>
         </li>
 
@@ -58,12 +57,17 @@ $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '
         </li>
         <?php endif; ?>
 
-        <?php endif; ?>
-
         <li>
             <a href="<?= $tabUrl('catalogo') ?>" class="<?php currentRouteFromMenu('catalogo', 'produtoBorder') ?>">
                 <i class="fas fa-tags"></i>
                 <p>Consulta de Preços</p>
+            </a>
+        </li>
+
+        <li>
+            <a href="<?= $tabUrl('crediario') ?>" class="<?php currentRouteFromMenu('crediario', 'clienteBorder') ?>">
+                <i class="fas fa-handshake"></i>
+                <p>Crediário</p>
             </a>
         </li>
 
@@ -86,6 +90,15 @@ $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '
 
         <?php if (in_array((int) Session::get('idPerfil'), ConfigPerfil::perfisComAcessoGerencial(), true)): ?>
         <li>
+            <a href="<?= $tabUrl('fiscal') ?>" class="<?php currentRouteFromMenu('fiscal', 'relatorioBorder') ?>">
+                <i class="fas fa-landmark"></i>
+                <p>Fiscal CBS/IBS</p>
+            </a>
+        </li>
+        <?php endif; ?>
+
+        <?php if (in_array((int) Session::get('idPerfil'), ConfigPerfil::perfisComAcessoGerencial(), true)): ?>
+        <li>
             <a href="<?= $tabUrl('relatorio/vendasPorPeriodo') ?>" class="<?php currentRouteFromMenu('relatorio', 'relatorioBorder') ?>">
                 <i class="fas fa-chart-bar"></i>
                 <p>Relatórios</p>
@@ -98,6 +111,12 @@ $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '
             <a href="<?= $tabUrl('fluxoDeCaixa/index') ?>" class="<?php currentRouteFromMenu('fluxoDeCaixa', 'fluxoBorder') ?>">
                 <i class="fas fa-money-bill-wave"></i>
                 <p>Caixa</p>
+            </a>
+        </li>
+        <li>
+            <a href="<?= $tabUrl('caixa/fechamentos') ?>" class="<?php currentRouteFromMenu('caixa', 'fluxoBorder') ?>">
+                <i class="fas fa-clipboard-check"></i>
+                <p>Fechamentos</p>
             </a>
         </li>
         <?php endif; ?>

@@ -49,6 +49,16 @@
 
         <div class="col-md-4">
             <div class="form-group">
+                <label for="codigo_municipio">Código IBGE do município</label>
+                <input type="text" class="form-control" name="codigo_municipio" id="codigo_municipio" maxlength="7"
+                       placeholder="Preenchido pelo CEP"
+                       value="<?php echo isset($clienteEndereco->codigo_municipio) ? (int) $clienteEndereco->codigo_municipio : '' ?>">
+                <small style="opacity:.7">Obrigatório para emitir NF-e</small>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="form-group">
                 <label for="numero">Número *</label>
                 <input type="number" class="form-control" name="numero" id="numero" placeholder="Exemplo: 14"
                        min="1" step="1" inputmode="numeric"
@@ -136,6 +146,7 @@
                 $("#bairro").val(dados.conteudo.bairro);
                 $("#cidade").val(dados.conteudo.localidade);
                 $("#estado").val(dados.conteudo.uf);
+                $("#codigo_municipio").val(dados.conteudo.ibge || '');
             } else {
                 modalValidacao('Validação', dados.mensagem + '<br><small id="small-mensagem">Preencha o endereço manualmente!</small>');
             }

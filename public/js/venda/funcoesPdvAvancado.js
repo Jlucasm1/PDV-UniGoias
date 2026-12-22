@@ -10,6 +10,35 @@ $(document).ready(function () {
     obterProdutosDaMesa();
     obterValorTotalDosProdutosNaMesa();
     handleAoMudarMeioDePagamento();
+
+    fcLigarLeitorDeCodigo('#leitor-codigo-diferencial', pdvBuildUrl("/pdvDiferencial/adicionarPorCodigo"), window.PDV_TOKEN, function (item) {
+        renderizarOuAtualizarProdutoNaMesa(item);
+        obterValorTotalDosProdutosNaMesa();
+        calcularTroco();
+    });
+
+    window.crediarioDiferencial = fcLigarCrediario({
+        meio: '#id_meio_pagamento',
+        cliente: '#id_cliente_diferencial',
+        painel: '#painel-crediario-diferencial',
+        parcelas: '#crediario_parcelas_diferencial',
+        vencimento: '#crediario_vencimento_diferencial',
+        intervalo: '#crediario_intervalo_diferencial',
+        info: '#credito-info-diferencial',
+        previa: '#crediario-previa-diferencial',
+        idMeioCrediario: window.PDV_ID_MEIO_CREDIARIO || 0,
+        urlCredito: function (id) { return pdvBuildUrl("/pdvDiferencial/creditoCliente/" + id); }
+    });
+
+    $(document).on('keydown', function (evento) {
+        if (evento.key === 'F2') {
+            evento.preventDefault();
+            $('#leitor-codigo-diferencial').focus().select();
+        } else if (evento.key === 'F4') {
+            evento.preventDefault();
+            $('#id_meio_pagamento').focus();
+        }
+    });
 });
 
 function colocarProdutosNaMesa(id, item, seProdutoEsgotado) {
@@ -66,9 +95,9 @@ function montarLinhaProduto(value) {
     } else {
         t += "<td><img class='img-produto-seleionado' src='" + getDomain() + "/" + value.imagem + "'></td>";
     }
-    t += "<td>" + value.produto + "</td>";
-    t += "<td class='hidden-when-mobile'>" + real(value.preco) + "</td>";
-    t += "<td><input type='number' class='campo-quantidade' value='" + value.quantidade + "' onchange=\"alterarAquantidadeDeUmProdutoNaMesa(" + value.id + ", this.value, $(this))\"></td>";
+    t += "<td>" + fcCelulaProduto(value) + "</td>";
+    t += "<td class='hidden-when-mobile'>" + fcCelulaPreco(value) + "</td>";
+    t += "<td>" + fcInputQuantidade(value, 'alterarAquantidadeDeUmProdutoNaMesa') + "</td>";
     t += "<td class='pegarTotal'>" + real(value.total) + "</td>";
     t += "<td><button class='btn-sm btn-link' onclick='retirarProdutoDaMesa(" + value.id + ", this)'><i class='fas fa-times' style='color:#cc0000;font-size:18px'></i></button></td>";
     t += "</tr>";
@@ -119,23 +148,23 @@ function renderizarOuAtualizarProdutoNaMesa(value) {
 }
 
 function alterarAquantidadeDeUmProdutoNaMesa(id, quantidade, element) {
-    quantidade = Number(quantidade);
-    if (quantidade <= 0) { element.val(1); return; }
-    modalValidacao('Aplicando', 'Aguarde...');
-    var rota = pdvBuildUrl("/pdvDiferencial/alterarAquantidadeDeUmProdutoNaMesa/" + id + "/" + quantidade);
+    var normalizada = fcNormalizarQtd(quantidade);
+    if (!normalizada) {
+        element.val(element.data('anterior'));
+        modalValidacao('Validação', 'Informe uma quantidade maior que zero.');
+        return;
+    }
+    var rota = pdvBuildUrl("/pdvDiferencial/alterarAquantidadeDeUmProdutoNaMesa/" + id + "/" + normalizada);
     $.get(rota, function (data) {
-        var obj = JSON.parse(data);
-        if (obj.quantidade_insuficiente == true) {
-            var leg = (obj.unidades > 1) ? 'unidades' : 'unidade';
-            modalValidacao('Estoque', 'Este produto tem apenas ' + obj.unidades + ' ' + leg + ' em estoque.');
-            element.val(obj.unidades);
+        var obj = parseJsonSeguro(data);
+        if (!obj || obj.status === false) {
+            element.val(element.data('anterior'));
+            modalValidacao('Quantidade', fcEscape(obj && obj.message ? obj.message : 'Não foi possível alterar a quantidade.'));
             return;
         }
-        $(".tabela-de-produto tbody").empty();
-        obterProdutosDaMesa();
+        renderizarOuAtualizarProdutoNaMesa(obj.item);
         obterValorTotalDosProdutosNaMesa();
         calcularTroco();
-        setTimeout(modalValidacaoClose, 600);
     });
 }
 
@@ -155,8 +184,25 @@ function retirarProdutoDaMesa(id, item) {
 function obterValorTotalDosProdutosNaMesa() {
     var rota = pdvBuildUrl("/pdvDiferencial/obterValorTotalDosProdutosNaMesa/");
     $.get(rota, function (data) {
-        var total = JSON.parse(data);
-        $("#b-mostra-valor-total").val(real(total.total));
+        fcRenderizarTotais(parseJsonSeguro(data) || { total: 0 }, {
+            total: '#b-mostra-valor-total',
+            subtotal: '#subtotal-diferencial',
+            desconto: '#desconto_diferencial',
+            descontoMaximo: '#desconto-maximo-diferencial'
+        });
+    });
+}
+
+function aplicarDescontoDiferencial() {
+    fcAplicarDesconto(pdvBuildUrl("/pdvDiferencial/aplicarDesconto"), $('#desconto_diferencial').val(), window.PDV_TOKEN, function (totais) {
+        fcRenderizarTotais(totais, {
+            total: '#b-mostra-valor-total',
+            subtotal: '#subtotal-diferencial',
+            desconto: '#desconto_diferencial',
+            descontoMaximo: '#desconto-maximo-diferencial'
+        });
+        $('#desconto_diferencial').val(Number(totais.desconto) > 0 ? Number(totais.desconto).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '');
+        calcularTroco();
     });
 }
 
@@ -164,7 +210,6 @@ function saveVendasViaSession(token) {
     var meioPagamento   = $('#id_meio_pagamento').val();
     var dataCompensacao = $('#data_compensacao_boleto').val();
     var valorRecebido   = $("#valor_recebido").val();
-    var trocoVal        = $("#input_troco").val();
 
     if (meioPagamento == "selecione") {
         modalValidacao('Atenção', 'Selecione um meio de pagamento.');
@@ -175,26 +220,31 @@ function saveVendasViaSession(token) {
         return;
     }
 
+    var erroCrediario = window.crediarioDiferencial ? window.crediarioDiferencial.validar() : null;
+    if (erroCrediario) {
+        modalValidacao('Crediário', fcEscape(erroCrediario));
+        return false;
+    }
+
     $("#button-confirmar-venda").prop('disabled', true);
     modalValidacao('Salvando', 'Processando...');
 
-    function normalizaMoeda(v) {
-        return (v || '0').replace(/[^\d,]/g, '').replace(',', '.') || '0';
-    }
-
     var payload = {
         'id_meio_pagamento': meioPagamento,
+        'id_cliente':        $('#id_cliente_diferencial').val() || '',
         'data_compensacao':  dataCompensacao,
-        'valor_recebido':    normalizaMoeda(valorRecebido),
-        'troco':             normalizaMoeda(trocoVal),
-        '_token':            token
+        'valor_recebido':    meioPagamento == 1 ? (valorRecebido || '') : '',
+        'crediario_parcelas':            $('#crediario_parcelas_diferencial').val() || '',
+        'crediario_primeiro_vencimento': $('#crediario_vencimento_diferencial').val() || '',
+        'crediario_intervalo_dias':      $('#crediario_intervalo_diferencial').val() || '',
+        'emitir_nfe':        $('#emitir_nfe_diferencial').is(':checked') ? '1' : '',
+        '_token':           token || window.PDV_TOKEN
     };
 
     var rota = pdvBuildUrl("/pdvDiferencial/saveVendasViaSession");
 
     $.post(rota, payload, function (result) {
-        var resp = null;
-        try { resp = result ? JSON.parse(result) : null; } catch(e) {}
+        var resp = parseJsonSeguro(result);
 
         if (resp && resp.status) {
             modalValidacaoClose();
@@ -205,10 +255,9 @@ function saveVendasViaSession(token) {
                 setTimeout(function () { window.location.reload(); }, 1200);
             }
         } else {
-            var msg = (resp && resp.error) ? resp.error
-                    : (resp && resp.msg)   ? resp.msg
+            var msg = (resp && resp.message) ? resp.message
                     : 'Verifique o carrinho e tente novamente.';
-            modalValidacao('Erro ao salvar', msg);
+            modalValidacao('Erro ao salvar', fcEscape(msg));
             $("#button-confirmar-venda").prop('disabled', false);
         }
     }).fail(function (xhr) {
@@ -219,88 +268,15 @@ function saveVendasViaSession(token) {
 
 function abrirModalCupomFiscal(nota) {
     window.__cupomFiscalAtual = nota;
-    var html = montarHtmlCupomFiscal(nota);
-    $("#cupom-fiscal-body").html(html);
+    $("#cupom-fiscal-body").html(fcMontarComprovante(nota));
     $("#modal-cupom-fiscal").modal({ backdrop: 'static', keyboard: false });
     $("#modal-cupom-fiscal").off('hidden.bs.modal.cupom').on('hidden.bs.modal.cupom', function () {
         window.location.reload();
     });
 }
 
-function montarHtmlCupomFiscal(nota) {
-    var totais = nota && nota.totais ? nota.totais : {};
-    var impostos = nota && nota.impostos && nota.impostos.valores ? nota.impostos.valores : {};
-    var aliquotas = nota && nota.impostos && nota.impostos.aliquotas ? nota.impostos.aliquotas : {};
-    var itens = nota && nota.itens ? nota.itens : [];
-    var emitente = nota && nota.emitente ? nota.emitente : {};
-    var consumidor = nota && nota.consumidor ? nota.consumidor : {};
-
-    var html = "";
-    html += "<div id='printable-cupom-fiscal' style='font-family:Arial,sans-serif;font-size:12px;color:#222;max-width:760px;margin:0 auto'>";
-    html += "<div style='border:1px solid #222;padding:10px'>";
-    html += "<div style='text-align:center;border-bottom:1px solid #222;padding-bottom:8px;margin-bottom:8px'>";
-    html += "<div style='font-size:16px;font-weight:bold;text-transform:uppercase'>" + nfEscape(emitente.nome || 'Empresa não informada') + "</div>";
-    html += "<div>" + nfEscape(emitente.municipio || 'Goiânia') + " - " + nfEscape(emitente.uf || 'GO') + (emitente.telefone ? " | Tel: " + nfEscape(emitente.telefone) : "") + "</div>";
-    if (emitente.email) html += "<div>" + nfEscape(emitente.email) + "</div>";
-    html += "</div>";
-    html += "<div style='text-align:center;margin-bottom:8px'>";
-    html += "<div style='font-weight:bold;font-size:14px'>DOCUMENTO AUXILIAR DA NOTA FISCAL DE CONSUMIDOR ELETRÔNICA</div>";
-    html += "<div style='font-size:11px'>Emissão em ambiente de homologação - sem valor fiscal</div>";
-    html += "</div>";
-    html += "<div style='display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px'>";
-    html += "<div style='border:1px solid #999;padding:6px'><b>Modelo</b><br>" + nfEscape(nota.modelo || 'NFC-e') + "</div>";
-    html += "<div style='border:1px solid #999;padding:6px'><b>Série</b><br>" + nfEscape(nota.serie || '-') + "</div>";
-    html += "<div style='border:1px solid #999;padding:6px'><b>Número</b><br>" + nfEscape(nota.numero_nf || '-') + "</div>";
-    html += "</div>";
-    html += "<div style='border:1px solid #999;padding:6px;margin-bottom:8px'><b>Chave de acesso</b><br><span style='font-size:11px;word-break:break-word'>" + nfFormatarChave(nota.chave_acesso || '') + "</span></div>";
-    html += "<div style='border:1px solid #999;padding:6px;margin-bottom:8px'><b>Consumidor</b><br>" + nfEscape(consumidor.nome || 'Consumidor não identificado') + "</div>";
-    html += "<table style='width:100%;border-collapse:collapse;margin-bottom:8px' border='1' cellpadding='5'>";
-    html += "<thead><tr style='background:#f1f3f5'><th style='text-align:left'>Descrição</th><th style='width:70px'>Qtd</th><th style='width:100px;text-align:right'>Valor</th></tr></thead><tbody>";
-    for (var i = 0; i < itens.length; i++) {
-        var item = itens[i] || {};
-        html += "<tr>";
-        html += "<td>" + nfEscape(item.produto || '-') + "</td>";
-        html += "<td style='text-align:center'>" + nfEscape(item.quantidade || 0) + "</td>";
-        html += "<td style='text-align:right'>R$ " + formatarMoedaCupom(item.total || 0) + "</td>";
-        html += "</tr>";
-    }
-    html += "</tbody></table>";
-    html += "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px'>";
-    html += "<div style='border:1px solid #999;padding:8px'><b>Tributos incidentes</b><br>ICMS (" + nfEscape(aliquotas.icms || 0) + "%): R$ " + formatarMoedaCupom(impostos.icms || 0) + "<br>PIS (" + nfEscape(aliquotas.pis || 0) + "%): R$ " + formatarMoedaCupom(impostos.pis || 0) + "<br>COFINS (" + nfEscape(aliquotas.cofins || 0) + "%): R$ " + formatarMoedaCupom(impostos.cofins || 0) + "</div>";
-    html += "<div style='border:1px solid #999;padding:8px'><b>Totais</b><br>Produtos: R$ " + formatarMoedaCupom(totais.total_produtos || 0) + "<br>Tributos: R$ " + formatarMoedaCupom(totais.total_impostos || 0) + "<br><span style='font-size:14px'><b>Total da NF: R$ " + formatarMoedaCupom(totais.total_nota || 0) + "</b></span></div>";
-    html += "</div>";
-    html += "<div style='text-align:center;margin-top:10px;font-size:11px'>Consulta não disponível para documento simulado. Goiânia - GO | " + nfEscape(nota.emitida_em || '-') + "</div>";
-    html += "</div></div>";
-
-    return html;
-}
-
 function imprimirCupomFiscalAtual() {
-    var cupom = window.__cupomFiscalAtual;
-    if (!cupom) return;
-    var conteudo = montarHtmlCupomFiscal(cupom);
-    var janela = window.open('', '_blank');
-    if (!janela) return;
-    janela.document.write("<html><head><title>Nota fiscal</title></head><body>" + conteudo + "</body></html>");
-    janela.document.close();
-    janela.focus();
-    janela.print();
-}
-
-function formatarMoedaCupom(valor) {
-    var numero = Number(valor || 0);
-    return numero.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function nfEscape(valor) {
-    return String(valor == null ? '' : valor).replace(/[&<>"']/g, function (s) {
-        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[s];
-    });
-}
-
-function nfFormatarChave(chave) {
-    chave = String(chave || '').replace(/\D/g, '');
-    return chave ? nfEscape(chave.replace(/(.{4})/g, '$1 ').trim()) : '-';
+    fcImprimirComprovante(window.__cupomFiscalAtual);
 }
 
 function verificaSeTemProdutosNaMesa(t) {
@@ -346,7 +322,7 @@ function calcularTroco() {
         $("#input_troco").val('...');
         var rota = pdvBuildUrl("/pdvDiferencial/calcularTroco/" + in64(valorRecebido));
         $.get(rota, function (data) {
-            var troco = JSON.parse(data);
+            var troco = parseJsonSeguro(data) || { valor: 0, message: false };
             if (troco.message != false) {
                 $("#button-confirmar-venda").prop('disabled', true);
                 $("#valor_recebido").css("background", '#f6e1e1');

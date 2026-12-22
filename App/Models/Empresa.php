@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Schema\FrenteCaixaSchema;
 use System\Model\Model;
 
 class Empresa extends Model
@@ -12,6 +13,7 @@ class Empresa extends Model
     public function __construct()
     {
         parent::__construct();
+        FrenteCaixaSchema::garantir();
     }
 
     public function seDadoNaoPertenceAEmpresaEditado($nomeDoCampo, $valor, $idEmpresa)
@@ -36,5 +38,22 @@ class Empresa extends Model
         }
 
         return false;
+    }
+
+    public const REGIME_SIMPLES          = 1;
+    public const REGIME_SIMPLES_EXCESSO  = 2;
+    public const REGIME_NORMAL           = 3;
+
+    /**
+     * Grava os dados fiscais do emitente (somente colunas conhecidas).
+     */
+    public function salvarDadosFiscais(int $idEmpresa, ?string $cnpj, ?string $uf, ?int $codigoMunicipio, int $regime): void
+    {
+        $this->update([
+            'cnpj'              => $cnpj,
+            'uf'                => $uf,
+            'codigo_municipio'  => $codigoMunicipio,
+            'regime_tributario' => $regime,
+        ], $idEmpresa);
     }
 }

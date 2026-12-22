@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Schema\FrenteCaixaSchema;
 use System\Model\Model;
 
 class ClienteEndereco extends Model
@@ -12,6 +13,16 @@ class ClienteEndereco extends Model
     public function __construct()
     {
         parent::__construct();
+        FrenteCaixaSchema::garantir();
+    }
+
+    /** Endereço principal (o mais recente) do cliente, usado como destinatário da NF-e. */
+    public function principalDoCliente(int $idEmpresa, int $idCliente): ?object
+    {
+        return $this->prepareGetOne(
+            "SELECT * FROM clientes_enderecos WHERE id_empresa = ? AND id_cliente = ? ORDER BY id DESC LIMIT 1",
+            [$idEmpresa, $idCliente]
+        );
     }
 
     public function enderecos($idCliente)

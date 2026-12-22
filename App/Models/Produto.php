@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Schema\FrenteCaixaSchema;
 use System\Model\Model;
 
 class Produto extends Model
@@ -12,6 +13,69 @@ class Produto extends Model
     public function __construct()
     {
         parent::__construct();
+        FrenteCaixaSchema::garantir();
+    }
+
+    /**
+     * Produto ativo pertencente à empresa (nunca de outra empresa).
+     */
+    public function daEmpresa(int $idEmpresa, int $idProduto, bool $bloquearParaAtualizacao = false): ?object
+    {
+        if ($idEmpresa <= 0 || $idProduto <= 0) {
+            return null;
+        }
+
+        return $this->prepareGetOne(
+            "SELECT * FROM produtos
+             WHERE id = ? AND id_empresa = ? AND deleted_at IS NULL"
+            . ($bloquearParaAtualizacao ? ' FOR UPDATE' : ''),
+            [$idProduto, $idEmpresa]
+        );
+    }
+
+    /**
+     * Busca exata por código de barras ou código interno (leitor no PDV).
+     */
+    public function porCodigoExatoNoPdv(int $idEmpresa, string $codigo): ?object
+    {
+        $codigo = trim($codigo);
+        if ($idEmpresa <= 0 || $codigo === '') {
+            return null;
+        }
+
+        return $this->prepareGetOne(
+            "SELECT * FROM produtos
+             WHERE id_empresa = ? AND deleted_at IS NULL AND mostrar_em_vendas = 1
+               AND (codigo = ? OR codigo_interno = ?)
+             ORDER BY (codigo = ?) DESC
+             LIMIT 1",
+            [$idEmpresa, $codigo, $codigo, $codigo]
+        );
+    }
+
+    /**
+     * Baixa atômica: só debita se houver saldo. Retorna false se o estoque não cobre a venda.
+     */
+    public function baixarEstoque(int $idEmpresa, int $idProduto, float $quantidade): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE produtos SET quantidade = quantidade - ?
+             WHERE id = ? AND id_empresa = ? AND ativar_quantidade = 1 AND quantidade >= ?"
+        );
+        $stmt->execute([$quantidade, $idProduto, $idEmpresa, $quantidade]);
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Devolve ao estoque a quantidade de uma venda cancelada.
+     */
+    public function estornarEstoque(int $idEmpresa, int $idProduto, float $quantidade): void
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE produtos SET quantidade = quantidade + ?
+             WHERE id = ? AND id_empresa = ? AND ativar_quantidade = 1"
+        );
+        $stmt->execute([$quantidade, $idProduto, $idEmpresa]);
     }
 
     /**
@@ -23,17 +87,18 @@ class Produto extends Model
             return [];
         }
 
-        $whereNome = $nome ? "AND nome LIKE '%" . addslashes($nome) . "%'" : '';
-        return $this->query("
-            SELECT * FROM produtos
-            WHERE id_empresa = {$idEmpresa}
-            AND deleted_at IS NULL {$whereNome}
-            ORDER BY nome
-        ");
+        $sql    = "SELECT * FROM produtos WHERE id_empresa = ? AND deleted_at IS NULL";
+        $params = [$idEmpresa];
+        if ($nome) {
+            $sql     .= " AND nome LIKE ?";
+            $params[] = '%' . $nome . '%';
+        }
+
+        return $this->prepare($sql . " ORDER BY nome", $params);
     }
 
     /**
-     * Produtos visíveis no PDV
+     * Produtos visíveis no PDV (filtra por nome, código de barras ou código interno)
      */
     public function produtosNoPdv(int $idEmpresa, $nome = false): array
     {
@@ -41,15 +106,14 @@ class Produto extends Model
             return [];
         }
 
-        $whereNome = $nome ? "AND nome LIKE '%" . addslashes($nome) . "%'" : '';
-        return $this->query("
-            SELECT * FROM produtos
-            WHERE id_empresa = {$idEmpresa}
-            AND deleted_at IS NULL
-            AND mostrar_em_vendas = 1
-            {$whereNome}
-            ORDER BY nome
-        ");
+        $sql    = "SELECT * FROM produtos WHERE id_empresa = ? AND deleted_at IS NULL AND mostrar_em_vendas = 1";
+        $params = [$idEmpresa];
+        if ($nome) {
+            $sql     .= " AND (nome LIKE ? OR codigo = ? OR codigo_interno = ?)";
+            array_push($params, '%' . $nome . '%', $nome, $nome);
+        }
+
+        return $this->prepare($sql . " ORDER BY nome", $params);
     }
 
     /**
@@ -61,14 +125,14 @@ class Produto extends Model
             return [];
         }
 
-        $whereCodigo = $codigo ? "AND codigo LIKE '%" . addslashes($codigo) . "%'" : '';
-        return $this->query("
-            SELECT * FROM produtos
-            WHERE id_empresa = {$idEmpresa}
-            AND deleted_at IS NULL
-            AND mostrar_em_vendas = 1
-            {$whereCodigo}
-        ");
+        $sql    = "SELECT * FROM produtos WHERE id_empresa = ? AND deleted_at IS NULL AND mostrar_em_vendas = 1";
+        $params = [$idEmpresa];
+        if ($codigo) {
+            $sql     .= " AND (codigo LIKE ? OR codigo_interno = ?)";
+            array_push($params, '%' . $codigo . '%', $codigo);
+        }
+
+        return $this->prepare($sql . " ORDER BY nome", $params);
     }
 
     /**
@@ -113,7 +177,7 @@ class Produto extends Model
     /**
      * Decrementa estoque após venda
      */
-    public function decrementaQuantidadeProduto(int $idProduto, int $quantidadeVendida): void
+    public function decrementaQuantidadeProduto(int $idProduto, float $quantidadeVendida): void
     {
         $produto = $this->find($idProduto);
         if ($produto && $produto->ativar_quantidade && $quantidadeVendida <= $produto->quantidade) {

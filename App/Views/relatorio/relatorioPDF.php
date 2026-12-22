@@ -226,7 +226,7 @@
 <table class="cards">
     <tr>
         <td class="card c1">Vendas<div class="value"><?php echo (int) ($resumo['quantidadeVendas'] ?? 0); ?></div></td>
-        <td class="card c2">Itens vendidos<div class="value"><?php echo (int) ($resumo['quantidadeItens'] ?? 0); ?></div></td>
+        <td class="card c2">Itens vendidos<div class="value"><?php echo formataQuantidade($resumo['quantidadeItens'] ?? 0); ?></div></td>
         <td class="card c3">Produtos unicos<div class="value"><?php echo (int) ($resumo['produtosUnicos'] ?? 0); ?></div></td>
         <td class="card c4">Ticket medio<div class="value">R$ <?php echo number_format((float) ($resumo['ticketMedio'] ?? 0), 2, ',', '.'); ?></div></td>
     </tr>
@@ -290,7 +290,7 @@
                 <td><?php echo !empty($item['codigo']) ? $item['codigo'] : 'Nao consta'; ?></td>
                 <td><?php echo !empty($item['descricao']) ? stringAbreviation($item['descricao'], 60, '...') : 'Nao consta'; ?></td>
                 <td>R$ <?php echo number_format((float) $item['precoBase'], 2, ',', '.'); ?></td>
-                <td><?php echo number_format((float) $item['quantidadeVendida'], 0, ',', '.'); ?></td>
+                <td><?php echo formataQuantidade($item['quantidadeVendida']); ?></td>
                 <td>R$ <?php echo number_format((float) $item['valorTotal'], 2, ',', '.'); ?></td>
             </tr>
         <?php endforeach; ?>
