@@ -1,6 +1,6 @@
 <?php
 $appName = $_ENV['APPLICATION_NAME'] ?? 'PDV MASTER';
-$assetVersion = '20261104b';
+$assetVersion = '20261222';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
