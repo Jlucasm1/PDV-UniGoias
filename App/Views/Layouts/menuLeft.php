@@ -48,6 +48,13 @@ $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '
             <?php endif; ?>
         </li>
 
+        <li>
+            <a href="<?= $tabUrl('preVenda') ?>" class="<?php currentRouteFromMenu('preVenda', 'pdvBorder') ?>">
+                <i class="fas fa-store"></i>
+                <p>Venda Balcão <small style="float:right;opacity:.5">Pré-venda</small></p>
+            </a>
+        </li>
+
         <?php if (in_array((int) Session::get('idPerfil'), ConfigPerfil::perfisComAcessoGerencial(), true)): ?>
         <li>
             <a href="<?= $tabUrl('produto') ?>" class="<?php currentRouteFromMenu('produto', 'produtoBorder') ?>">

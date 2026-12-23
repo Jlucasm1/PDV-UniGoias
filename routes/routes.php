@@ -50,6 +50,24 @@ $route->get('pdvPadrao/calcularTroco/{valorRecebido}', 'PdvPadraoController@calc
 $route->post('pdvPadrao/adicionarPorCodigo', 'PdvPadraoController@adicionarPorCodigo');
 $route->post('pdvPadrao/aplicarDesconto', 'PdvPadraoController@aplicarDesconto');
 $route->get('pdvPadrao/creditoCliente/{idCliente}', 'PdvPadraoController@creditoCliente');
+$route->get('pdvPadrao/preVendasPendentes', 'PdvPadraoController@preVendasPendentes');
+$route->post('pdvPadrao/importarPreVenda',  'PdvPadraoController@importarPreVenda');
+$route->post('pdvPadrao/desfazerPreVenda',  'PdvPadraoController@desfazerPreVenda');
+
+// ---- Venda balcão (pré-venda) ------------------------------------
+$route->get('preVenda',                                   'PreVendaController@index');
+$route->get('preVenda/nova',                              'PreVendaController@nova');
+$route->post('preVenda/salvar',                           'PreVendaController@salvar');
+$route->get('preVenda/comprovante/{idPreVenda}',          'PreVendaController@comprovante');
+$route->post('preVenda/cancelar',                         'PreVendaController@cancelar');
+$route->post('preVenda/liberar',                          'PreVendaController@liberar');
+$route->get('preVenda/colocarProdutosNaMesa/{idProduto}', 'PreVendaController@colocarProdutosNaMesa');
+$route->post('preVenda/adicionarPorCodigo',               'PreVendaController@adicionarPorCodigo');
+$route->get('preVenda/obterProdutosDaMesa/{posicaoProduto?}', 'PreVendaController@obterProdutosDaMesa');
+$route->get('preVenda/alterarAquantidadeDeUmProdutoNaMesa/{idProduto}/{quantidade}', 'PreVendaController@alterarAquantidadeDeUmProdutoNaMesa');
+$route->get('preVenda/retirarProdutoDaMesa/{idProduto}',  'PreVendaController@retirarProdutoDaMesa');
+$route->get('preVenda/obterValorTotalDosProdutosNaMesa',  'PreVendaController@obterValorTotalDosProdutosNaMesa');
+$route->post('preVenda/aplicarDesconto',                  'PreVendaController@aplicarDesconto');
 $route->get('desativarVenda/{idVenda}', 'PdvPadraoController@desativarVenda');
 
 // ---- PDV Diferencial ---------------------------------------------

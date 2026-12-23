@@ -2,6 +2,7 @@
 <?php
 
 use App\Models\ConfigPdv;
+use System\HtmlComponents\FlashMessage\FlashMessage;
 use System\Session\Session;
 
 $totalVendasNoDia = (float) ($totalVendasNoDia ?? 0);
@@ -25,6 +26,10 @@ $pdvPadraoRoutes = [
 ];
 $idMeioCrediario = (int) ($idMeioCrediario ?? 0);
 $pdvPadraoRoutes['credito'] = BASEURL . '/pdvPadrao/creditoCliente';
+$pdvPadraoRoutes['preVendas'] = BASEURL . '/pdvPadrao/preVendasPendentes';
+$pdvPadraoRoutes['importarPreVenda'] = BASEURL . '/pdvPadrao/importarPreVenda';
+$pdvPadraoRoutes['desfazerPreVenda'] = BASEURL . '/pdvPadrao/desfazerPreVenda';
+$preVendaImportada = $preVendaImportada ?? null;
 $ultimoComprovante = Session::get('ultimo_comprovante');
 Session::delete('ultimo_comprovante');
 
@@ -112,6 +117,7 @@ Session::delete('ultimo_comprovante');
 </style>
 
 <div class="row">
+    <div class="col-lg-12"><?php FlashMessage::show(); ?></div>
     <div class="card col-lg-12 content-div">
         <div class="card-body">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -124,7 +130,12 @@ Session::delete('ultimo_comprovante');
                         Frente de caixa com passagem rápida de itens e fechamento direto no balcão.
                     </small>
                 </div>
-                <span class="badge badge-primary" style="padding:8px 12px;font-size:12px;">Venda rápida</span>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="botao-importar-pre-venda" onclick="abrirModalPreVendaPadrao()">
+                        <i class="fas fa-file-import"></i> Importar pré-venda <small>(F6)</small>
+                    </button>
+                    <span class="badge badge-primary" style="padding:8px 12px;font-size:12px;">Venda rápida</span>
+                </div>
             </div>
         </div>
     </div>
@@ -179,6 +190,28 @@ Session::delete('ultimo_comprovante');
     </div>
 </div>
 
+<?php if ($preVendaImportada): ?>
+<div class="row">
+    <div class="col-lg-12">
+        <div class="alert alert-info" id="faixa-pre-venda-padrao" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+                <i class="fas fa-store"></i>
+                <b>Pré-venda Nº <?= (int) $preVendaImportada['numero'] ?></b> importada ·
+                vendedor <b><?= e($preVendaImportada['vendedor']) ?></b> ·
+                <?= $preVendaImportada['cliente'] ? 'cliente <b>' . e($preVendaImportada['cliente']) . '</b>' : 'consumidor não identificado' ?> ·
+                total da pré-venda R$ <?= real($preVendaImportada['total']) ?>
+                <?php if (!empty($preVendaImportada['observacao'])): ?>
+                    <br><small>Obs.: <?= e($preVendaImportada['observacao']) ?></small>
+                <?php endif; ?>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="botao-desfazer-pre-venda" onclick="desfazerPreVendaPadrao()">
+                <i class="fas fa-undo"></i> Desfazer importação
+            </button>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <div class="row">
     <div class="card col-lg-8 content-div">
         <div class="card-body" style="overflow-x:auto!important;">
@@ -226,7 +259,7 @@ Session::delete('ultimo_comprovante');
                         <option value="">Consumidor não identificado</option>
                         <?php foreach ($clientes as $cliente): ?>
                             <?php $documentoCliente = ($cliente->cnpj ?? '') ?: ($cliente->cpf ?? ''); ?>
-                            <option value="<?php echo (int) $cliente->id; ?>">
+                            <option value="<?php echo (int) $cliente->id; ?>" <?php echo $preVendaImportada && (int) $preVendaImportada['id_cliente'] === (int) $cliente->id ? 'selected' : ''; ?>>
                                 <?php echo e($cliente->nome) . ($documentoCliente ? ' - ' . e($documentoCliente) : ''); ?>
                             </option>
                         <?php endforeach; ?>
@@ -241,6 +274,10 @@ Session::delete('ultimo_comprovante');
 
                 <div class="form-group" style="margin-top:12px;">
                     <label for="id_usuario_padrao">Vendedor *</label>
+                    <?php if ($preVendaImportada): ?>
+                        <input type="text" class="form-control" id="id_usuario_padrao" readonly
+                               value="<?= e($preVendaImportada['vendedor']) ?> (da pré-venda)">
+                    <?php else: ?>
                     <select class="form-control" name="id_usuario" id="id_usuario_padrao">
                         <?php foreach ($usuarios as $usuario): ?>
                             <option value="<?php echo $usuario->id; ?>" <?php echo $usuario->id == Session::get('idUsuario') ? 'selected' : ''; ?>>
@@ -248,6 +285,7 @@ Session::delete('ultimo_comprovante');
                             </option>
                         <?php endforeach; ?>
                     </select>
+                    <?php endif; ?>
                 </div>
 
                 <div class="form-group">
@@ -394,6 +432,31 @@ Session::delete('ultimo_comprovante');
     </div>
 </div>
 
+<div id="modal-pre-venda-padrao" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="titulo-pre-venda-padrao" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="titulo-pre-venda-padrao"><i class="fas fa-file-import"></i> Importar pré-venda (venda balcão)</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Fechar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div style="display:flex;gap:8px;align-items:flex-end">
+                    <div style="flex:1">
+                        <label for="numero_pre_venda_padrao">Número da pré-venda</label>
+                        <input type="text" inputmode="numeric" class="form-control" id="numero_pre_venda_padrao" autocomplete="off"
+                               placeholder="Digite o número do comprovante e Enter" style="font-size:20px">
+                    </div>
+                    <button type="button" class="btn btn-primary" id="botao-confirmar-importacao" onclick="importarPreVendaPadrao($('#numero_pre_venda_padrao').val())">
+                        <i class="fas fa-check"></i> Importar
+                    </button>
+                </div>
+                <h6 style="margin-top:18px">Aguardando caixa</h6>
+                <div id="lista-pre-vendas-padrao" style="max-height:320px;overflow-y:auto"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="<?php echo BASEURL; ?>/assets/js/core/jquery.min.js"></script>
 <script src="<?php echo BASEURL; ?>/js/venda/frenteCaixaAgro.js"></script>
 <script type="text/javascript">
@@ -401,6 +464,7 @@ Session::delete('ultimo_comprovante');
     const PDV_PADRAO_TOKEN = <?php echo json_encode(TOKEN); ?>;
     const ULTIMO_COMPROVANTE = <?php echo json_encode($ultimoComprovante, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
     const ID_MEIO_CREDIARIO = <?php echo $idMeioCrediario; ?>;
+    const PRE_VENDA_IMPORTADA = <?php echo json_encode($preVendaImportada, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
     let crediarioPadrao = null;
 
     function pdvPadraoUrl(path) {
@@ -417,6 +481,24 @@ Session::delete('ultimo_comprovante');
         if (ULTIMO_COMPROVANTE) {
             abrirModalCupomFiscalPadrao(ULTIMO_COMPROVANTE);
         }
+
+        var avisosPreVenda = sessionStorage.getItem('pdv_avisos_pre_venda');
+        if (avisosPreVenda) {
+            sessionStorage.removeItem('pdv_avisos_pre_venda');
+            try {
+                modalValidacao('Confira a pré-venda', JSON.parse(avisosPreVenda).map(fcEscape).join('<br>'));
+            } catch (e) {}
+        }
+
+        $('#numero_pre_venda_padrao').on('keydown', function (evento) {
+            if (evento.key === 'Enter') {
+                evento.preventDefault();
+                importarPreVendaPadrao($(this).val());
+            }
+        });
+        $('#modal-pre-venda-padrao').on('shown.bs.modal', function () {
+            $('#numero_pre_venda_padrao').val('').focus();
+        });
 
         crediarioPadrao = fcLigarCrediario({
             meio: '#id_meio_pagamento_padrao',
@@ -445,6 +527,9 @@ Session::delete('ultimo_comprovante');
             } else if (evento.key === 'F4') {
                 evento.preventDefault();
                 $('#id_meio_pagamento_padrao').focus();
+            } else if (evento.key === 'F6') {
+                evento.preventDefault();
+                abrirModalPreVendaPadrao();
             }
         });
 
@@ -458,6 +543,67 @@ Session::delete('ultimo_comprovante');
             });
         });
     });
+
+    /* ---- Venda balcão: importar a pré-venda montada pelo vendedor ---- */
+
+    function abrirModalPreVendaPadrao() {
+        if (PRE_VENDA_IMPORTADA) {
+            modalValidacao('Pré-venda', 'A pré-venda Nº ' + Number(PRE_VENDA_IMPORTADA.numero) + ' já está neste caixa. Finalize a venda ou desfaça a importação.');
+            return;
+        }
+        $('#lista-pre-vendas-padrao').html("<div style='padding:12px;color:#999'>Carregando...</div>");
+        $('#modal-pre-venda-padrao').modal('show');
+        $.get(pdvPadraoUrl(PDV_PADRAO_ROUTES.preVendas), function (data) {
+            var r = parseJsonSeguroPadrao(data);
+            var lista = r && r.pre_vendas ? r.pre_vendas : [];
+            if (!lista.length) {
+                $('#lista-pre-vendas-padrao').html("<div style='padding:12px;color:#999'>Nenhuma pré-venda aguardando caixa.</div>");
+                return;
+            }
+            var html = "<table class='table table-sm table-hover' style='font-size:13px'><thead><tr><th>Nº</th><th>Vendedor</th><th>Cliente</th>" +
+                "<th style='text-align:right'>Total</th><th>Validade</th><th></th></tr></thead><tbody>";
+            $.each(lista, function (i, p) {
+                html += "<tr><td><b>" + Number(p.numero) + "</b>" + (p.situacao === 'no_caixa' ? " <span class='badge badge-info'>neste caixa</span>" : '') + "</td>" +
+                    "<td>" + fcEscape(p.vendedor) + "</td><td>" + (p.cliente ? fcEscape(p.cliente) : "<span style='opacity:.6'>Consumidor</span>") + "</td>" +
+                    "<td style='text-align:right'>" + real(p.total) + "</td><td>" + fcEscape(String(p.validade).substr(8, 2) + '/' + String(p.validade).substr(5, 2) + ' ' + String(p.validade).substr(11, 5)) + "</td>" +
+                    "<td><button type='button' class='btn btn-sm btn-primary' onclick='importarPreVendaPadrao(" + Number(p.numero) + ")'>Importar</button></td></tr>";
+            });
+            $('#lista-pre-vendas-padrao').html(html + "</tbody></table>");
+        });
+    }
+
+    function importarPreVendaPadrao(numero) {
+        numero = String(numero || '').replace(/\D/g, '');
+        if (!numero) {
+            modalValidacao('Pré-venda', 'Informe o número da pré-venda.');
+            return;
+        }
+        $('#botao-confirmar-importacao').prop('disabled', true);
+        $.post(pdvPadraoUrl(PDV_PADRAO_ROUTES.importarPreVenda), { numero: numero, _token: PDV_PADRAO_TOKEN }, function (data) {
+            var r = parseJsonSeguroPadrao(data);
+            $('#botao-confirmar-importacao').prop('disabled', false);
+            if (!r || !r.status) {
+                modalValidacao('Pré-venda', fcEscape(r && r.message ? r.message : 'Não foi possível importar a pré-venda.'));
+                return;
+            }
+            if (r.avisos && r.avisos.length) {
+                sessionStorage.setItem('pdv_avisos_pre_venda', JSON.stringify(r.avisos));
+            }
+            location.reload();
+        });
+    }
+
+    function desfazerPreVendaPadrao() {
+        if (!window.confirm('Desfazer a importação? Os itens saem do caixa e a pré-venda volta para a fila.')) return;
+        $.post(pdvPadraoUrl(PDV_PADRAO_ROUTES.desfazerPreVenda), { _token: PDV_PADRAO_TOKEN }, function (data) {
+            var r = parseJsonSeguroPadrao(data);
+            if (!r || !r.status) {
+                modalValidacao('Pré-venda', fcEscape(r && r.message ? r.message : 'Não foi possível desfazer a importação.'));
+                return;
+            }
+            location.reload();
+        });
+    }
 
     function adicionarProdutoSelecionadoNoPadrao() {
         var id = $("#produto_rapido_id").val();

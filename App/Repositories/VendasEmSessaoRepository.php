@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\PreVenda;
 use App\Models\Produto;
 use App\Services\Pdv\PrecificacaoPdv;
 use System\Session\Session;
@@ -13,18 +14,56 @@ use System\Session\Session;
  * - Quantidades decimais para produtos fracionados (KG, L, MT...).
  * - Preço de atacado aplicado automaticamente pela quantidade.
  * - Desconto da venda rateado e limitado pelo preço mínimo.
+ * - Estoque reservado por pré-vendas (venda balcão) não pode ser vendido de novo.
  * Na finalização os preços são recalculados a partir do banco (FinalizarVendaService).
+ *
+ * A chave separa carrinhos da mesma aba: 'venda' é o caixa (PDV) e 'pre_venda' é o balcão.
  */
 class VendasEmSessaoRepository
 {
-    private const SESSION_KEY  = 'venda';
-    private const DESCONTO_KEY = 'venda_desconto';
+    public const CHAVE_CAIXA  = 'venda';
+    public const CHAVE_BALCAO = 'pre_venda';
 
     private int $idEmpresa;
+    private string $chaveItens;
+    private string $chaveDesconto;
+    private string $chavePreVenda;
 
-    public function __construct(?int $idEmpresa = null)
+    public function __construct(?int $idEmpresa = null, string $chave = self::CHAVE_CAIXA)
     {
-        $this->idEmpresa = $idEmpresa ?? (int) Session::get('idEmpresa');
+        $this->idEmpresa     = $idEmpresa ?? (int) Session::get('idEmpresa');
+        $this->chaveItens    = $chave;
+        $this->chaveDesconto = $chave . '_desconto';
+        $this->chavePreVenda = $chave . '_pre_venda_importada';
+    }
+
+    /** Pré-venda importada neste carrinho do caixa (ou null). */
+    public function preVendaImportada(): ?int
+    {
+        $id = (int) (Session::get($this->chavePreVenda) ?? 0);
+        return $id > 0 ? $id : null;
+    }
+
+    public function vincularPreVenda(int $idPreVenda): void
+    {
+        Session::set($this->chavePreVenda, $idPreVenda);
+    }
+
+    public function desvincularPreVenda(): void
+    {
+        Session::delete($this->chavePreVenda);
+    }
+
+    /**
+     * Saldo que pode ser vendido: estoque menos o reservado por outras pré-vendas.
+     * A pré-venda importada neste carrinho não conta (a reserva é dela).
+     */
+    public function saldoDisponivel(object $produto): float
+    {
+        $reservado = (new PreVenda())->quantidadeReservada(
+            $this->idEmpresa, (int) $produto->id, $this->preVendaImportada()
+        );
+        return round((float) $produto->quantidade - $reservado, 3);
     }
 
     /**
@@ -103,12 +142,13 @@ class VendasEmSessaoRepository
 
         $erro = $this->definirQuantidade($venda, $produto, $qtd);
         if ($erro !== null) {
-            $semEstoque = (int) $produto->ativar_quantidade === 1 && $qtd > (float) $produto->quantidade;
+            $controla   = (int) $produto->ativar_quantidade === 1;
+            $disponivel = $controla ? $this->saldoDisponivel($produto) : (float) $produto->quantidade;
             return [
                 'status'                  => false,
                 'message'                 => $erro,
-                'quantidade_insuficiente' => $semEstoque,
-                'unidades'                => (float) $produto->quantidade,
+                'quantidade_insuficiente' => $controla && $qtd > $disponivel,
+                'unidades'                => $disponivel,
             ];
         }
 
@@ -136,7 +176,7 @@ class VendasEmSessaoRepository
             $subtotal += (float) $item['total'];
         }
 
-        $desconto = (float) (Session::get(self::DESCONTO_KEY) ?? 0);
+        $desconto = (float) (Session::get($this->chaveDesconto) ?? 0);
         $aviso    = null;
         if ($desconto > 0) {
             $rateio = PrecificacaoPdv::ratearDesconto($itens, $desconto);
@@ -144,7 +184,7 @@ class VendasEmSessaoRepository
                 // Itens mudaram e o desconto deixou de caber: zera para não finalizar errado.
                 $aviso    = empty($itens) ? null : 'O desconto foi removido: ' . $rateio['erro'];
                 $desconto = 0.0;
-                Session::delete(self::DESCONTO_KEY);
+                Session::delete($this->chaveDesconto);
             }
         }
 
@@ -173,9 +213,9 @@ class VendasEmSessaoRepository
             if ($rateio['erro'] !== null) {
                 return ['status' => false, 'message' => $rateio['erro'], 'totais' => $this->totais()];
             }
-            Session::set(self::DESCONTO_KEY, $desconto);
+            Session::set($this->chaveDesconto, $desconto);
         } else {
-            Session::delete(self::DESCONTO_KEY);
+            Session::delete($this->chaveDesconto);
         }
 
         return ['status' => true, 'message' => null, 'totais' => $this->totais()];
@@ -183,13 +223,14 @@ class VendasEmSessaoRepository
 
     public function desconto(): float
     {
-        return (float) (Session::get(self::DESCONTO_KEY) ?? 0);
+        return (float) (Session::get($this->chaveDesconto) ?? 0);
     }
 
     public function limparSessao()
     {
-        Session::delete(self::SESSION_KEY);
-        Session::delete(self::DESCONTO_KEY);
+        Session::delete($this->chaveItens);
+        Session::delete($this->chaveDesconto);
+        Session::delete($this->chavePreVenda);
     }
 
     public function calcularTroco($valorRecebido)
@@ -222,11 +263,16 @@ class VendasEmSessaoRepository
             return $erro;
         }
 
-        if ((int) $produto->ativar_quantidade === 1 && $quantidade > (float) $produto->quantidade + 0.0001) {
-            $saldo = formataQuantidade((float) $produto->quantidade);
-            return (float) $produto->quantidade <= 0
-                ? 'Produto sem estoque'
-                : "Estoque insuficiente: disponível {$saldo} {$unidade}.";
+        if ((int) $produto->ativar_quantidade === 1) {
+            $disponivel = $this->saldoDisponivel($produto);
+            if ($quantidade > $disponivel + 0.0001) {
+                $saldo     = formataQuantidade(max(0, $disponivel));
+                $reservado = round((float) $produto->quantidade - $disponivel, 3);
+                $aviso     = $reservado > 0 ? ' (' . formataQuantidade($reservado) . " {$unidade} reservado em pré-venda)" : '';
+                return $disponivel <= 0
+                    ? 'Produto sem estoque' . $aviso
+                    : "Estoque insuficiente: disponível {$saldo} {$unidade}{$aviso}.";
+            }
         }
 
         $venda[(int) $produto->id] = self::montarItem($produto, $quantidade);
@@ -266,7 +312,7 @@ class VendasEmSessaoRepository
     /** @return array<int, array<string, mixed>> indexado pelo id do produto */
     private function obterVendaAtual(): array
     {
-        $venda = Session::get(self::SESSION_KEY);
+        $venda = Session::get($this->chaveItens);
         if (!is_array($venda)) {
             return [];
         }
@@ -280,6 +326,6 @@ class VendasEmSessaoRepository
 
     private function salvarVendaAtual(array $venda): void
     {
-        Session::set(self::SESSION_KEY, $venda);
+        Session::set($this->chaveItens, $venda);
     }
 }

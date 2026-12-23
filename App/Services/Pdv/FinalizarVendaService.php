@@ -4,6 +4,7 @@ namespace App\Services\Pdv;
 
 use App\Models\Cliente;
 use App\Models\MeioPagamento;
+use App\Models\PreVenda;
 use App\Models\Produto;
 use App\Models\Venda;
 use App\Repositories\VendasEmSessaoRepository;
@@ -14,7 +15,9 @@ use App\Services\Crediario\CrediarioService;
  *  - relê cada produto do banco (da empresa) com bloqueio de linha;
  *  - recalcula preço (varejo/atacado), valida quantidade e estoque;
  *  - rateia o desconto respeitando o preço mínimo;
- *  - grava os itens e baixa o estoque de forma atômica.
+ *  - grava os itens e baixa o estoque de forma atômica;
+ *  - respeita o estoque reservado por outras pré-vendas e, se a venda veio de uma
+ *    pré-venda (venda balcão), marca a pré-venda como faturada na mesma transação.
  * Preço e troco enviados pelo navegador não são confiáveis e são recalculados aqui.
  */
 class FinalizarVendaService
@@ -33,7 +36,7 @@ class FinalizarVendaService
      * @param array{
      *   id_empresa: int, id_usuario: int, id_meio_pagamento: int,
      *   id_cliente?: ?int, id_caixa_sessao?: ?int, data_compensacao?: ?string,
-     *   valor_recebido?: ?float,
+     *   valor_recebido?: ?float, id_pre_venda?: ?int, id_operador?: int,
      *   crediario?: array{parcelas?: int|string, primeiro_vencimento?: ?string, intervalo_dias?: int|string}
      * } $dados
      * @return array{status: bool, message?: string, codigo_venda?: string, itens?: array,
@@ -70,13 +73,34 @@ class FinalizarVendaService
 
         $vendaModel   = new Venda();
         $produtoModel = new Produto();
+        $preVendas    = new PreVenda();
+        $idPreVenda   = (int) ($dados['id_pre_venda'] ?? 0) ?: null;
+        $preVenda     = null;
         $vendaModel->beginTransaction();
 
         try {
+            if ($idPreVenda) {
+                // Bloqueia a pré-venda antes dos produtos: o caixa que chegar depois espera e falha aqui.
+                $preVenda = $preVendas->daEmpresa($idEmpresa, $idPreVenda, true);
+                $idOperador = (int) ($dados['id_operador'] ?? $dados['id_usuario']);
+                if (!$preVenda || !PreVenda::estaNesteCaixa($preVenda, $idOperador, ((int) ($dados['id_caixa_sessao'] ?? 0)) ?: null)) {
+                    throw new VendaInvalidaException('A pré-venda importada não está mais neste caixa (foi faturada, cancelada ou liberada). Desfaça a importação e importe de novo.');
+                }
+            }
+
             $itens = [];
             $controlaEstoque = [];
+            // 1º bloqueia todos os produtos (sempre na mesma ordem, para não travar com outro caixa);
+            // só depois lê o reservado, para enxergar pré-vendas gravadas enquanto esperava o bloqueio.
+            $bloqueados = [];
+            $ordem = array_map(fn($item) => (int) $item['id'], $itensSessao);
+            sort($ordem);
+            foreach ($ordem as $idProduto) {
+                $bloqueados[$idProduto] = $produtoModel->daEmpresa($idEmpresa, $idProduto, true);
+            }
+
             foreach ($itensSessao as $itemSessao) {
-                $produto = $produtoModel->daEmpresa($idEmpresa, (int) $itemSessao['id'], true);
+                $produto = $bloqueados[(int) $itemSessao['id']] ?? null;
                 if (!$produto) {
                     throw new VendaInvalidaException("O produto \"{$itemSessao['produto']}\" não está mais disponível. Remova-o do carrinho.");
                 }
@@ -88,9 +112,12 @@ class FinalizarVendaService
                     throw new VendaInvalidaException("{$produto->nome}: {$erroQtd}");
                 }
 
-                if ((int) $produto->ativar_quantidade === 1 && $quantidade > (float) $produto->quantidade + 0.0001) {
-                    $saldo = formataQuantidade((float) $produto->quantidade);
-                    throw new VendaInvalidaException("Estoque insuficiente de \"{$produto->nome}\": disponível {$saldo} {$unidade}.");
+                if ((int) $produto->ativar_quantidade === 1) {
+                    $disponivel = round((float) $produto->quantidade - $preVendas->quantidadeReservada($idEmpresa, (int) $produto->id, $idPreVenda), 3);
+                    if ($quantidade > $disponivel + 0.0001) {
+                        $saldo = formataQuantidade(max(0, $disponivel));
+                        throw new VendaInvalidaException("Estoque insuficiente de \"{$produto->nome}\": disponível {$saldo} {$unidade} (descontado o reservado em pré-vendas).");
+                    }
                 }
 
                 $itens[] = VendasEmSessaoRepository::montarItem($produto, $quantidade);
@@ -155,6 +182,15 @@ class FinalizarVendaService
                 }
             }
 
+            if ($preVenda) {
+                $preVendas->alterar(
+                    "UPDATE pre_vendas SET status = 'faturada', codigo_venda = ?, faturada_em = ?,
+                            id_usuario_faturamento = ?, updated_at = ?
+                     WHERE id = ? AND id_empresa = ? AND status = 'no_caixa'",
+                    [$codigoVenda, PreVenda::agora(), (int) ($dados['id_operador'] ?? $dados['id_usuario']), PreVenda::agora(), $preVenda->id, $idEmpresa]
+                );
+            }
+
             $vendaModel->commit();
         } catch (VendaInvalidaException $e) {
             $vendaModel->rollback();
@@ -185,6 +221,7 @@ class FinalizarVendaService
             'cliente'      => $cliente,
             'parcelas'     => $parcelas,
             'meio'         => $meio->legenda ?? null,
+            'pre_venda'    => $preVenda ? (int) $preVenda->numero : null,
         ];
     }
 

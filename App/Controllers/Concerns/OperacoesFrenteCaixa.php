@@ -3,6 +3,7 @@
 namespace App\Controllers\Concerns;
 
 use App\Models\CaixaSessao;
+use App\Models\PreVenda;
 use App\Models\Produto;
 use App\Services\Crediario\CrediarioService;
 use App\Services\Fiscal\ComprovanteVenda;
@@ -10,6 +11,7 @@ use App\Services\Fiscal\Nfe\EmissorNfeService;
 use App\Services\Fiscal\TributacaoRtcService;
 use App\Services\Pdv\FinalizarVendaService;
 use App\Services\Pdv\PrecificacaoPdv;
+use App\Services\PreVenda\PreVendaService;
 use System\Session\Session;
 use System\Session\Token;
 
@@ -141,6 +143,8 @@ trait OperacoesFrenteCaixa
             'id_caixa_sessao'   => (int) Session::get('idCaixaSessao') ?: null,
             'data_compensacao'  => $_POST['data_compensacao'] ?? null,
             'valor_recebido'    => $valorRecebido,
+            'id_pre_venda'      => $this->vendasEmSessaoRepository->preVendaImportada(),
+            'id_operador'       => $this->idUsuario,
             'crediario'         => [
                 'parcelas'            => $_POST['crediario_parcelas'] ?? 1,
                 'primeiro_vencimento' => $_POST['crediario_primeiro_vencimento'] ?? null,
@@ -183,6 +187,68 @@ trait OperacoesFrenteCaixa
         $nota = ComprovanteVenda::montar($this->idEmpresa, $resultado, $tributacao, $resultado['meio'] ?? null, $emissao);
 
         return ['status' => true, 'nota_fiscal' => $nota];
+    }
+
+    /* ------------------------------------------------------------------
+     * Venda balcão: importar no caixa a pré-venda montada pelo vendedor
+     * ------------------------------------------------------------------ */
+
+    /** Pré-vendas que este caixa pode importar (e a que já está importada). */
+    public function preVendasPendentes(): void
+    {
+        $idCaixaSessao = (int) Session::get('idCaixaSessao');
+        $lista = array_map(
+            fn($p) => PreVendaService::resumo($p),
+            (new PreVenda())->pendentesParaCaixa($this->idEmpresa, $this->idUsuario, $idCaixaSessao ?: null)
+        );
+
+        $this->responderJson([
+            'status'     => true,
+            'importada'  => $this->vendasEmSessaoRepository->preVendaImportada(),
+            'pre_vendas' => $lista,
+        ]);
+    }
+
+    public function importarPreVenda(): void
+    {
+        if (!Token::validate((string) ($_POST['_token'] ?? ''))) {
+            $this->responderJson(['status' => false, 'message' => 'Sessão expirada. Recarregue a página e tente novamente.']);
+            return;
+        }
+
+        $numero = (int) preg_replace('/\D/', '', (string) ($_POST['numero'] ?? ''));
+        if ($numero <= 0) {
+            $this->responderJson(['status' => false, 'message' => 'Informe o número da pré-venda.']);
+            return;
+        }
+
+        $resultado = (new PreVendaService())->importar(
+            $this->idEmpresa, $numero, (int) Session::get('idCaixaSessao') ?: null, $this->idUsuario, $this->vendasEmSessaoRepository
+        );
+        if ($resultado['status']) {
+            (new CaixaSessao())->atualizarAtividade($this->idEmpresa, $this->idUsuario);
+        }
+        $this->responderJson($resultado);
+    }
+
+    public function desfazerPreVenda(): void
+    {
+        if (!Token::validate((string) ($_POST['_token'] ?? ''))) {
+            $this->responderJson(['status' => false, 'message' => 'Sessão expirada. Recarregue a página e tente novamente.']);
+            return;
+        }
+
+        $this->responderJson((new PreVendaService())->desfazerImportacao(
+            $this->idEmpresa, (int) Session::get('idCaixaSessao') ?: null, $this->idUsuario, $this->vendasEmSessaoRepository
+        ));
+    }
+
+    /** Pré-venda importada no carrinho, para a faixa de aviso do PDV. */
+    protected function preVendaDoCarrinho(): ?array
+    {
+        $id = $this->vendasEmSessaoRepository->preVendaImportada();
+        $preVenda = $id ? (new PreVenda())->daEmpresa($this->idEmpresa, $id) : null;
+        return $preVenda ? PreVendaService::resumo($preVenda) : null;
     }
 
     protected function responderJson($payload): void

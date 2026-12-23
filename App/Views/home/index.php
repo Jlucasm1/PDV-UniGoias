@@ -459,6 +459,12 @@ $isSuperAdmin = $perfilAtual === ConfigPerfil::superAdmin();
                         Nenhum caixa foi cadastrado ainda. Solicite ao SuperAdmin o cadastro dos caixas antes de iniciar o atendimento.
                     </div>
                 <?php endif; ?>
+                <div style="border-top:1px solid #e3e3e3;margin-top:14px;padding-top:12px;text-align:center">
+                    <small style="display:block;opacity:.75;margin-bottom:6px">Só vai atender no balcão? Monte a pré-venda sem abrir caixa: o cliente paga no caixa.</small>
+                    <a href="<?= Session::appendTabToUrl(BASEURL . '/preVenda/nova') ?>" class="btn btn-outline-primary btn-sm" id="link-venda-balcao-sem-caixa">
+                        <i class="fas fa-store"></i> Fazer venda balcão (pré-venda)
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -514,7 +520,8 @@ if (meios.length) {
 }
 
 <?php if ($isVendedor && empty($sessaoCaixaAtual) && !empty($caixas)): ?>
-$(function () {
+// O jQuery e o Bootstrap só são carregados no fim do layout, depois desta view.
+document.addEventListener('DOMContentLoaded', function () {
     $('#modalAbrirCaixa').modal({ backdrop: 'static', keyboard: false });
 });
 <?php endif; ?>

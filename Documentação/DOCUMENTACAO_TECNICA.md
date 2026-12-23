@@ -194,6 +194,28 @@ Arquivos principais:
 - `App/Models/ProdutoPedido.php`
 - `App/Views/pedido/`
 
+### 5.6.1 Venda balcao (pre-venda)
+
+Fluxo de atacado/varejo em que quem atende nao e quem recebe, no modelo do "Balcao Reserva" do Winthor (rotina 316 importada no caixa, rotina 2075), do orcamento da Venda Assistida do Protheus e da pre-venda faturada no PDV do Consinco:
+
+1. O vendedor monta a pre-venda em `/preVenda/nova`, sem caixa aberto: produtos (codigo de barras, `quantidade*codigo` ou lista), desconto limitado pelo preco minimo, cliente opcional, observacao e validade (4 horas a 7 dias; padrao 24 horas).
+2. Ao gravar, o sistema gera um numero sequencial por empresa e o comprovante nao fiscal que o cliente leva ao caixa.
+3. Enquanto a pre-venda esta aberta e dentro da validade, os itens ficam reservados: o PDV e outras pre-vendas so vendem o saldo menos o reservado.
+4. No PDV padrao, o caixa usa **Importar pre-venda (F6)**, informa o numero (ou escolhe na fila) e os itens entram no carrinho com o preco atual. Se o preco mudou ou o desconto nao cabe mais, o caixa recebe um aviso. A pre-venda fica "no caixa" e nenhum outro caixa consegue importa-la.
+5. Ao finalizar, a venda fica no nome do vendedor da pre-venda (comissao) e a pre-venda passa a "faturada" na mesma transacao da venda. A NFC-e/NF-e e emitida como em qualquer venda.
+6. **Desfazer importacao** devolve a pre-venda para a fila. O gerente pode liberar uma pre-venda presa em um caixa (aba fechada) e cancelar qualquer pre-venda; o vendedor cancela as proprias.
+
+Situacoes: aguardando caixa (`aberta`), no caixa (`no_caixa`), faturada, cancelada e expirada (aberta com a validade vencida; nao reserva estoque nem pode ser importada). As datas da pre-venda usam a hora do PHP, porque no Docker o MySQL fica em UTC.
+
+Arquivos principais:
+
+- `App/Controllers/PreVendaController.php` e acoes de importacao em `App/Controllers/Concerns/OperacoesFrenteCaixa.php`
+- `App/Services/PreVenda/PreVendaService.php`
+- `App/Models/PreVenda.php` (tabelas `pre_vendas` e `pre_vendas_itens`)
+- `App/Repositories/VendasEmSessaoRepository.php` (carrinho do balcao separado do carrinho do caixa e saldo menos o reservado)
+- `App/Services/Pdv/FinalizarVendaService.php` (faturamento da pre-venda na transacao da venda)
+- `App/Views/preVenda/` e o modal de importacao em `App/Views/pdv/padrao.php`
+
 ### 5.7 Caixa e fluxo de caixa
 
 Controla abertura/fechamento de caixa, ping de sessao de caixa e lancamentos financeiros.
@@ -264,7 +286,7 @@ Arquivos relevantes:
 - `Database/database_hostgator.sql` (estrutura para hospedagem compartilhada; nao inclui dados nem tabelas do catalogo)
 - `.docker/db/init/01_schema.sql` (esquema local atual)
 - `.docker/db/init/02_seed.sql`
-- `.docker/db/migrations/001_preco_minimo.sql` e `002_catalogo_produtos.sql`
+- `.docker/db/migrations/001_preco_minimo.sql` a `010_pre_vendas.sql` (as migracoes 003 a 010 tambem sao aplicadas automaticamente por `App/Models/Schema/FrenteCaixaSchema.php`)
 
 Tabelas do catalogo: `catalogo_permissoes`, `produtos_historico` e as colunas `codigo_interno`, `preco_compra` e `preco_minimo` em `produtos`.
 
