@@ -6,6 +6,7 @@ $descritivos = [
 $configPdv = $configPdv ?? (object) [];
 $idConfigPdv = $configPdv->idConfigPdv ?? '';
 $idTipoPdvSelecionado = isset($configPdv->id_tipo_pdv) ? (int) $configPdv->id_tipo_pdv : 1;
+$percentualComissao = isset($configPdv->percentual_comissao) ? (float) $configPdv->percentual_comissao : 0.0;
 ?>
 <style type="text/css">
     .pdv-tipo-card {
@@ -67,10 +68,47 @@ $idTipoPdvSelecionado = isset($configPdv->id_tipo_pdv) ? (int) $configPdv->id_ti
             </div>
         </div>
     </div>
+
+    <div class="card col-lg-12 content-div">
+        <div class="card-body">
+            <h5 class="card-title"><i class="fas fa-hand-holding-usd"></i> Comissão de vendedores</h5>
+            <p style="opacity:.8;margin-bottom:12px">
+                Percentual único aplicado ao total vendido por cada vendedor. Usado no relatório
+                <b>Comissão por vendedor</b>. Deixe <b>0</b> para não calcular comissão.
+            </p>
+            <div class="form-row" style="align-items:flex-end">
+                <div class="form-group col-md-3">
+                    <label for="percentual_comissao">Percentual (%)</label>
+                    <input type="number" step="0.01" min="0" max="100" class="form-control"
+                           id="percentual_comissao" value="<?php echo number_format($percentualComissao, 2, '.', ''); ?>">
+                </div>
+                <div class="form-group col-md-3">
+                    <button type="button" class="btn btn-primary" id="salvar-comissao">
+                        <i class="fas fa-save"></i> Salvar comissão
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script src="<?php echo BASEURL; ?>/assets/js/core/jquery.min.js"></script>
 <script>
+    $('#salvar-comissao').on('click', function () {
+        var rota = getDomain() + "/configuracao/alterarComissao";
+        $.post(rota, {
+            '_token': '<?php echo TOKEN; ?>',
+            'percentual_comissao': $('#percentual_comissao').val()
+        }, function (result) {
+            var r = (typeof result === 'object') ? result : JSON.parse(result);
+            if (r.status === true) {
+                modalValidacao('Comissão', 'Percentual salvo com sucesso!');
+            } else {
+                modalValidacao('Comissão', (r.message || 'Não foi possível salvar.').replace(/[<>&]/g, ''));
+            }
+        });
+    });
+
     function alterarConfigPdv(idConfigPdv, idTipoPdv) {
         var rota = getDomain() + "/configuracao/alterarConfigPdv";
         modalValidacao('Salvando', 'Alterando PDV! <small>Aguarde...</small>');

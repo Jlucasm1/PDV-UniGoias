@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Config\ConfigPerfil;
 use App\Models\Empresa;
+use App\Repositories\ComissaoPorVendedorRepository;
 use App\Repositories\RelatorioVendasPorPeriodoRepository;
 use App\Rules\Logged;
 use App\Rules\PerfilAcessoRule;
@@ -126,6 +127,37 @@ class RelatorioController extends Controller
         $idUsuario       = ($opcao === 'todos') ? false : $opcao;
 
         $relatorioVendas->gerarRelatioDeVendasPorPeriodoPDF($periodo, $idUsuario, $this->idEmpresa, $empresa);
+    }
+
+    public function comissao(): void
+    {
+        $relatorioVendas               = new RelatorioVendasPorPeriodoRepository();
+        $periodoDisponivelParaConsulta = $relatorioVendas->periodoDisponivelParaConsulta($this->idEmpresa);
+        $percentual                    = (new ComissaoPorVendedorRepository())->percentualDaEmpresa($this->idEmpresa);
+
+        $this->view('relatorio/comissao/index', $this->layout, compact(
+            'periodoDisponivelParaConsulta',
+            'percentual'
+        ));
+    }
+
+    public function comissaoChamadaAjax(): void
+    {
+        if (!$this->post->hasPost()) return;
+
+        $de  = $this->post->data()->de  ?? '';
+        $ate = $this->post->data()->ate ?? '';
+
+        if (empty($de) || empty($ate)) {
+            echo '<p style="color:red;padding:20px">Preencha o período antes de buscar.</p>';
+            return;
+        }
+
+        $comissoes  = new ComissaoPorVendedorRepository();
+        $linhas     = $comissoes->porPeriodo(['de' => $de, 'ate' => $ate], $this->idEmpresa);
+        $percentual = $comissoes->percentualDaEmpresa($this->idEmpresa);
+
+        $this->view('relatorio/comissao/tabelaComissao', null, compact('linhas', 'percentual'));
     }
 
     public function gerarPdfDeUmaVenda(string $codigo): void

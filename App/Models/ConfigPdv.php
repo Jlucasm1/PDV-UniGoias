@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Schema\FrenteCaixaSchema;
 use System\Model\Model;
 
 class ConfigPdv extends Model
@@ -14,6 +15,7 @@ class ConfigPdv extends Model
     public function __construct()
     {
         parent::__construct();
+        FrenteCaixaSchema::garantir();
     }
 
     public function configPdv($idEmpresa)
@@ -22,10 +24,12 @@ class ConfigPdv extends Model
             return (object) [];
         }
 
-        return $this->queryGetOne(
-            "SELECT config_pdv.id AS idConfigPdv, tipos_pdv.descricao, config_pdv.id_tipo_pdv FROM config_pdv
+        return $this->prepareGetOne(
+            "SELECT config_pdv.id AS idConfigPdv, tipos_pdv.descricao, config_pdv.id_tipo_pdv,
+                    config_pdv.percentual_comissao FROM config_pdv
     		INNER JOIN tipos_pdv ON config_pdv.id_tipo_pdv = tipos_pdv.id
-            WHERE config_pdv.id_empresa = {$idEmpresa}"
+            WHERE config_pdv.id_empresa = ?",
+            [(int) $idEmpresa]
         );
     }
 

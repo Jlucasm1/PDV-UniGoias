@@ -76,6 +76,7 @@ class CrediarioFiscalFeatureTest extends TestCase
         self::$pdo->exec("DELETE FROM crediario_recebimentos WHERE id_empresa IN ($ids)");
         self::$pdo->exec("DELETE FROM crediario_titulos WHERE id_empresa IN ($ids)");
         self::$pdo->exec("DELETE FROM documentos_fiscais WHERE id_empresa IN ($ids)");
+        self::$pdo->exec("DELETE FROM separacoes WHERE id_empresa IN ($ids)");
         self::$pdo->exec("DELETE FROM vendas WHERE id_empresa IN ($ids)");
         self::$pdo->exec("DELETE FROM produtos WHERE id_empresa IN ($ids)");
         self::$pdo->exec("DELETE FROM clientes WHERE id_empresa IN ($ids)");

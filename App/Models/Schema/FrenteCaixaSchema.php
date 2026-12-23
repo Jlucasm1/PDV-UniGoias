@@ -73,6 +73,10 @@ class FrenteCaixaSchema
             'id_usuario_caixa' => "INT DEFAULT NULL COMMENT 'Operador que importou no PDV'",
         ],
         'produtos_pedidos' => [],
+        // Comissão (migração 011): percentual único por empresa aplicado a todos os vendedores.
+        'config_pdv' => [
+            'percentual_comissao' => "DECIMAL(5,2) NOT NULL DEFAULT 0.00 COMMENT '% de comissão sobre o total vendido por vendedor'",
+        ],
     ];
 
     /** Colunas da emissão NF-e/NFC-e em documentos_fiscais (migração 006). */
@@ -156,6 +160,25 @@ class FrenteCaixaSchema
             KEY idx_pre_item_pre_venda (id_pre_venda),
             KEY idx_pre_item_produto (id_empresa, id_produto),
             CONSTRAINT fk_pre_item_pre_venda FOREIGN KEY (id_pre_venda) REFERENCES pre_vendas (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        // Separação de estoque (migração 011): toda venda faturada gera uma tarefa para o
+        // estoque separar/entregar. Os itens são lidos de `vendas` pelo codigo_venda.
+        'separacoes' => "CREATE TABLE IF NOT EXISTS separacoes (
+            id INT NOT NULL AUTO_INCREMENT,
+            id_empresa INT NOT NULL,
+            codigo_venda VARCHAR(100) NOT NULL,
+            id_vendedor INT DEFAULT NULL,
+            id_cliente INT DEFAULT NULL,
+            status VARCHAR(10) NOT NULL DEFAULT 'pendente' COMMENT 'pendente, concluido',
+            observacao VARCHAR(255) DEFAULT NULL,
+            concluido_em DATETIME DEFAULT NULL,
+            id_usuario_conclusao INT DEFAULT NULL,
+            created_at TIMESTAMP NULL DEFAULT NULL,
+            updated_at TIMESTAMP NULL DEFAULT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY uq_separacao_venda (id_empresa, codigo_venda),
+            KEY idx_separacao_status (id_empresa, status, created_at),
+            CONSTRAINT fk_separacao_empresa FOREIGN KEY (id_empresa) REFERENCES empresas (id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         'crediario_titulos' => "CREATE TABLE IF NOT EXISTS crediario_titulos (
             id INT NOT NULL AUTO_INCREMENT,
