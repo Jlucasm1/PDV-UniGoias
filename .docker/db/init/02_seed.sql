@@ -4,6 +4,9 @@
 
 USE `pdvmaster`;
 
+-- Os arquivos estão em UTF-8: sem isto o cliente mysql lê como latin1 e grava os acentos quebrados.
+SET NAMES utf8mb4;
+
 -- Segmentos
 INSERT IGNORE INTO `clientes_segmentos` (`id`, `descricao`) VALUES
 (1, 'Restaurante'), (2, 'Hamburgueria'), (3, 'Pizzaria'),

@@ -10,6 +10,9 @@
 -- Rode este script só se o usuário do banco não tiver permissão de ALTER.
 -- ================================================================
 
+-- Os arquivos estão em UTF-8: sem isto o cliente mysql lê como latin1 e grava os acentos quebrados.
+SET NAMES utf8mb4;
+
 ALTER TABLE `produtos`
   ADD COLUMN `ncm` VARCHAR(8) DEFAULT NULL,
   ADD COLUMN `cclasstrib` CHAR(6) DEFAULT NULL,
