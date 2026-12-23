@@ -66,6 +66,10 @@ $rotaVendedorPermitida = static function (array $parts): bool {
     if (in_array($prefixo, ['', 'login', 'catalogo', 'home', 'caixa', 'pdvpadrao', 'pdvdiferencial', 'crediario', 'prevenda'], true)) {
         return true;
     }
+    // Catálogo do PDV diferencial: rotas do PdvDiferencialController fora do prefixo pdvDiferencial.
+    if (in_array($prefixo, ['pesquisarprodutopornome', 'pesquisarprodutoporcodigodebarra'], true)) {
+        return true;
+    }
     return $prefixo === 'fiscal' && strtolower($parts[1] ?? '') === 'danfe';
 };
 if (System\Session\Session::has('logged')

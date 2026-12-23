@@ -201,7 +201,7 @@ Fluxo de atacado/varejo em que quem atende nao e quem recebe, no modelo do "Balc
 1. O vendedor monta a pre-venda em `/preVenda/nova`, sem caixa aberto: produtos (codigo de barras, `quantidade*codigo` ou lista), desconto limitado pelo preco minimo, cliente opcional, observacao e validade (4 horas a 7 dias; padrao 24 horas).
 2. Ao gravar, o sistema gera um numero sequencial por empresa e o comprovante nao fiscal que o cliente leva ao caixa.
 3. Enquanto a pre-venda esta aberta e dentro da validade, os itens ficam reservados: o PDV e outras pre-vendas so vendem o saldo menos o reservado.
-4. No PDV padrao, o caixa usa **Importar pre-venda (F6)**, informa o numero (ou escolhe na fila) e os itens entram no carrinho com o preco atual. Se o preco mudou ou o desconto nao cabe mais, o caixa recebe um aviso. A pre-venda fica "no caixa" e nenhum outro caixa consegue importa-la.
+4. No PDV padrao ou no PDV diferencial, o caixa usa **Importar pre-venda (F6)**, informa o numero (ou escolhe na fila) e os itens entram no carrinho com o preco atual. Se o preco mudou ou o desconto nao cabe mais, o caixa recebe um aviso. A pre-venda fica "no caixa" e nenhum outro caixa consegue importa-la.
 5. Ao finalizar, a venda fica no nome do vendedor da pre-venda (comissao) e a pre-venda passa a "faturada" na mesma transacao da venda. A NFC-e/NF-e e emitida como em qualquer venda.
 6. **Desfazer importacao** devolve a pre-venda para a fila. O gerente pode liberar uma pre-venda presa em um caixa (aba fechada) e cancelar qualquer pre-venda; o vendedor cancela as proprias.
 

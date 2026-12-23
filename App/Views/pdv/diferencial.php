@@ -7,9 +7,11 @@ use System\HtmlComponents\Modal\Modal;
 ?>
 <?php $GLOBALS['pdv_diferencial'] = true; ?>
 <?php $clientes = $clientes ?? []; ?>
+<?php $preVendaImportada = $preVendaImportada ?? null; ?>
 <script src="<?php echo BASEURL; ?>/js/venda/frenteCaixaAgro.js"></script>
 <script>window.PDV_TOKEN = <?php echo json_encode(TOKEN); ?>;
-window.PDV_ID_MEIO_CREDIARIO = <?php echo (int) ($idMeioCrediario ?? 0); ?>;</script>
+window.PDV_ID_MEIO_CREDIARIO = <?php echo (int) ($idMeioCrediario ?? 0); ?>;
+window.PDV_PRE_VENDA_IMPORTADA = <?php echo json_encode($preVendaImportada, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG); ?>;</script>
 <style type="text/css">
     .imagem-perfil {
         width: 30px;
@@ -177,10 +179,35 @@ window.PDV_ID_MEIO_CREDIARIO = <?php echo (int) ($idMeioCrediario ?? 0); ?>;</sc
                         <?php echo ConfigPdv::descricaoTipo(ConfigPdv::TIPO_DIFERENCIAL); ?>
                     </small>
                 </div>
-                <span class="badge badge-primary" style="padding:8px 12px;font-size:12px;">Catalogo e carrinho</span>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="botao-importar-pre-venda-diferencial" onclick="abrirModalPreVendaDiferencial()">
+                        <i class="fas fa-file-import"></i> Importar pré-venda <small>(F6)</small>
+                    </button>
+                    <span class="badge badge-primary" style="padding:8px 12px;font-size:12px;">Catalogo e carrinho</span>
+                </div>
             </div>
         </div>
     </div>
+
+    <?php if ($preVendaImportada): ?>
+    <div class="col-lg-12" style="padding:0">
+        <div class="alert alert-info" id="faixa-pre-venda-diferencial" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+                <i class="fas fa-store"></i>
+                <b>Pré-venda Nº <?= (int) $preVendaImportada['numero'] ?></b> importada ·
+                vendedor <b><?= e($preVendaImportada['vendedor']) ?></b> ·
+                <?= $preVendaImportada['cliente'] ? 'cliente <b>' . e($preVendaImportada['cliente']) . '</b>' : 'consumidor não identificado' ?> ·
+                total da pré-venda R$ <?= real($preVendaImportada['total']) ?>
+                <?php if (!empty($preVendaImportada['observacao'])): ?>
+                    <br><small>Obs.: <?= e($preVendaImportada['observacao']) ?></small>
+                <?php endif; ?>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="botao-desfazer-pre-venda-diferencial" onclick="desfazerPreVendaDiferencial()">
+                <i class="fas fa-undo"></i> Desfazer importação
+            </button>
+        </div>
+    </div>
+    <?php endif; ?>
 
     <div class="card col-lg-12 content-div">
         <div class="card-body">
@@ -230,7 +257,7 @@ window.PDV_ID_MEIO_CREDIARIO = <?php echo (int) ($idMeioCrediario ?? 0); ?>;</sc
                     <option value="">Consumidor não identificado</option>
                     <?php foreach ($clientes as $cliente): ?>
                         <?php $documentoCliente = ($cliente->cnpj ?? '') ?: ($cliente->cpf ?? ''); ?>
-                        <option value="<?php echo (int) $cliente->id; ?>">
+                        <option value="<?php echo (int) $cliente->id; ?>" <?php echo $preVendaImportada && (int) $preVendaImportada['id_cliente'] === (int) $cliente->id ? 'selected' : ''; ?>>
                             <?php echo e($cliente->nome) . ($documentoCliente ? ' - ' . e($documentoCliente) : ''); ?>
                         </option>
                     <?php endforeach; ?>
@@ -242,6 +269,14 @@ window.PDV_ID_MEIO_CREDIARIO = <?php echo (int) ($idMeioCrediario ?? 0); ?>;</sc
                     </label>
                 </div>
             </div>
+
+            <?php if ($preVendaImportada): ?>
+            <div class="form-group">
+                <label for="vendedor_pre_venda_diferencial">Vendedor</label>
+                <input type="text" class="form-control" id="vendedor_pre_venda_diferencial" readonly
+                       value="<?= e($preVendaImportada['vendedor']) ?> (da pré-venda)">
+            </div>
+            <?php endif; ?>
 
             <div class="form-group">
                 <label for="id_meio_pagamento">Meios de pagamento *</label>
@@ -340,6 +375,31 @@ window.PDV_ID_MEIO_CREDIARIO = <?php echo (int) ($idMeioCrediario ?? 0); ?>;</sc
                     <i class="fas fa-print"></i> Imprimir
                 </button>
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modal-pre-venda-diferencial" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="titulo-pre-venda-diferencial" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="titulo-pre-venda-diferencial"><i class="fas fa-file-import"></i> Importar pré-venda (venda balcão)</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Fechar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div style="display:flex;gap:8px;align-items:flex-end">
+                    <div style="flex:1">
+                        <label for="numero_pre_venda_diferencial">Número da pré-venda</label>
+                        <input type="text" inputmode="numeric" class="form-control" id="numero_pre_venda_diferencial" autocomplete="off"
+                               placeholder="Digite o número do comprovante e Enter" style="font-size:20px">
+                    </div>
+                    <button type="button" class="btn btn-primary" id="botao-confirmar-importacao-diferencial" onclick="importarPreVendaDiferencial($('#numero_pre_venda_diferencial').val())">
+                        <i class="fas fa-check"></i> Importar
+                    </button>
+                </div>
+                <h6 style="margin-top:18px">Aguardando caixa</h6>
+                <div id="lista-pre-vendas-diferencial" style="max-height:320px;overflow-y:auto"></div>
             </div>
         </div>
     </div>

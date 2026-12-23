@@ -49,16 +49,23 @@ class PdvDiferencialController extends Controller
         $produtos        = (new Produto())->produtosNoPdv($this->idEmpresa);
         $clientes        = (new Cliente())->ativosParaVenda($this->idEmpresa);
         $idMeioCrediario = (new MeioPagamento())->idCrediario();
+        $preVendaImportada = $this->preVendaDoCarrinho();
 
-        $this->view('pdv/diferencial', $this->layout, compact('meiosPagamentos', 'produtos', 'clientes', 'idMeioCrediario'));
+        $this->view('pdv/diferencial', $this->layout, compact(
+            'meiosPagamentos', 'produtos', 'clientes', 'idMeioCrediario', 'preVendaImportada'
+        ));
     }
 
     /**
-     * Fecha a venda do carrinho (chamada via AJAX).
+     * Fecha a venda do carrinho (chamada via AJAX). Com uma pré-venda importada,
+     * a venda fica no nome do vendedor que atendeu no balcão, não no do operador.
      */
     public function saveVendasViaSession(): void
     {
-        $this->responderJson($this->finalizarVendaDoCarrinho($this->idUsuario));
+        $preVenda = $this->preVendaDoCarrinho();
+        $idVendedor = $preVenda && (int) $preVenda['id_vendedor'] > 0 ? (int) $preVenda['id_vendedor'] : $this->idUsuario;
+
+        $this->responderJson($this->finalizarVendaDoCarrinho($idVendedor));
     }
 
     public function pesquisarProdutoPorNome(?string $nome = null): void

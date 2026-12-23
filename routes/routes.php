@@ -85,6 +85,9 @@ $route->get('pdvDiferencial/calcularTroco/{valorRecebido}', 'PdvDiferencialContr
 $route->post('pdvDiferencial/adicionarPorCodigo', 'PdvDiferencialController@adicionarPorCodigo');
 $route->post('pdvDiferencial/aplicarDesconto', 'PdvDiferencialController@aplicarDesconto');
 $route->get('pdvDiferencial/creditoCliente/{idCliente}', 'PdvDiferencialController@creditoCliente');
+$route->get('pdvDiferencial/preVendasPendentes', 'PdvDiferencialController@preVendasPendentes');
+$route->post('pdvDiferencial/importarPreVenda', 'PdvDiferencialController@importarPreVenda');
+$route->post('pdvDiferencial/desfazerPreVenda', 'PdvDiferencialController@desfazerPreVenda');
 
 // ---- Produtos ----------------------------------------------------
 $route->get('produto',                                              'ProdutoController@index');
