@@ -59,11 +59,11 @@ define('CONTROLLER_NAME', ucfirst($parts[0] ?? 'Login') . 'Controller');
 define('METHOD_NAME',     $parts[1] ?? 'index');
 define('TOKEN', System\Session\Token::generate());
 
-// Vendedor: frente de caixa (início/caixa, PDV, crediário, DANFE da venda) e catálogo/consulta de preços.
+// Vendedor: frente de caixa (início/caixa, PDV, venda balcão, crediário, DANFE da venda) e catálogo/consulta de preços.
 // As demais áreas (cadastros, relatórios, fiscal, configurações) continuam fechadas para ele.
 $rotaVendedorPermitida = static function (array $parts): bool {
     $prefixo = strtolower($parts[0] ?? '');
-    if (in_array($prefixo, ['', 'login', 'catalogo', 'home', 'caixa', 'pdvpadrao', 'pdvdiferencial', 'crediario'], true)) {
+    if (in_array($prefixo, ['', 'login', 'catalogo', 'home', 'caixa', 'pdvpadrao', 'pdvdiferencial', 'crediario', 'prevenda'], true)) {
         return true;
     }
     return $prefixo === 'fiscal' && strtolower($parts[1] ?? '') === 'danfe';

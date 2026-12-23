@@ -62,9 +62,10 @@ class PdvPadraoController extends Controller
         $produtos        = (new Produto())->produtosNoPdv($this->idEmpresa);
         $idMeioCrediario = (new MeioPagamento())->idCrediario();
         $clientes        = (new Cliente())->ativosParaVenda($this->idEmpresa);
+        $preVendaImportada = $this->preVendaDoCarrinho();
 
         $this->view('pdv/padrao', $this->layout, compact(
-            'vendasGeralDoDia', 'meiosPagamentos', 'usuarios', 'produtos', 'clientes', 'idMeioCrediario',
+            'vendasGeralDoDia', 'meiosPagamentos', 'usuarios', 'produtos', 'clientes', 'idMeioCrediario', 'preVendaImportada',
             'totalVendasNoDia', 'totalValorVendaPorMeioDePagamentoNoDia', 'totalVendaNoDiaAnterior'
         ));
     }
@@ -110,6 +111,12 @@ class PdvPadraoController extends Controller
         );
         if (!in_array($idUsuarioVenda, $vendedores, true)) {
             $idUsuarioVenda = $this->idUsuario;
+        }
+
+        // Venda balcão: a venda fica no nome de quem atendeu o cliente no balcão (comissão).
+        $preVenda = $this->preVendaDoCarrinho();
+        if ($preVenda && $preVenda['id_vendedor'] > 0) {
+            $idUsuarioVenda = $preVenda['id_vendedor'];
         }
 
         $resultado = $this->finalizarVendaDoCarrinho($idUsuarioVenda);

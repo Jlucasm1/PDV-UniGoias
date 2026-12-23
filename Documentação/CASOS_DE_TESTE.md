@@ -88,6 +88,9 @@ Testes em producao devem usar dados identificados como teste e ser removidos ao 
 | CT-044 | HTTPS via Cloudflare | Acessar o sistema por `https://` e inspecionar links de CSS/JS | Pagina carrega com certificado valido e todos os recursos usam `https://` | Manual | RNF-008 |
 | CT-053 | Menu no celular | Abrir o sistema no Safari (iPhone) e no Chrome (Android), tocar no botao de menu, tocar fora e em um item | Menu abre e fecha rapidamente; fecha ao tocar fora ou escolher um item | Manual | RNF-009 |
 | CT-054 | Migracao de senha legada | Usuario com senha em SHA1 legado faz login | Login aceito e senha regravada em bcrypt (60 caracteres) | Manual | RNF-010 |
+| CT-055 | Pre-venda no balcao sem caixa | Vendedor sem caixa aberto | Na janela "Abrir Caixa", clicar em "Fazer venda balcao"; adicionar produtos, desconto e cliente; gravar | Comprovante com numero, validade e total; lista mostra "Aguardando caixa"; outra pre-venda nao consegue usar o estoque reservado | Automatizado/Manual | RF-030 |
+| CT-056 | Importar e faturar a pre-venda no caixa | Pre-venda aguardando caixa e operador no PDV padrao | Pressionar F6, informar o numero, escolher o pagamento e finalizar | Itens, cliente e total iguais aos da pre-venda; vendedor travado no da pre-venda; venda registrada no nome dele; pre-venda passa a "Faturada" | Automatizado/Manual | RF-030 |
+| CT-057 | Cancelar e liberar pre-venda | Pre-venda aberta; outra presa no caixa | Vendedor cancela a propria pre-venda com motivo; gerente libera a que esta no caixa | Cancelada mostra o motivo e libera a reserva; liberada volta para a fila; vendedor nao cancela pre-venda de outro | Automatizado/Manual | RF-030 |
 
 ## 6. Testes automatizados existentes
 
@@ -126,6 +129,15 @@ Testes em producao devem usar dados identificados como teste e ser removidos ao 
 | Objetivo | Validar conversao de moeda para centavos, desconto maximo, simulacao por preco final, desconto em reais e percentual, preco igual ao minimo autorizado, preco abaixo do minimo bloqueado, produto sem preco minimo, precisao decimal e rejeicao de entradas invalidas. |
 | Requisito | RF-024 |
 | Comando | `docker exec pdv_master_app sh -lc 'cd /var/www/html && php vendor/bin/phpunit tests/Unit/PrecoCalculatorTest.php'` |
+
+### TA-005 - Venda balcao (pre-venda)
+
+| Campo | Descricao |
+|---|---|
+| Arquivo | `tests/Feature/PreVendaFeatureTest.php` |
+| Objetivo | Validar numeracao por empresa, reserva de estoque no balcao e no caixa, importacao por um caixa por vez (com e sem sessao de caixa), faturamento na mesma transacao da venda com a venda no nome do vendedor, falha ao faturar pre-venda liberada, desfazer importacao, validade vencida, cancelamento por vendedor e gerente, isolamento entre empresas e aviso de preco alterado. |
+| Requisito | RF-030 |
+| Comando | `docker exec pdv_master_app sh -lc 'cd /var/www/html && php vendor/bin/phpunit tests/Feature/PreVendaFeatureTest.php'` |
 
 ## 7. Criterios de aceite
 
