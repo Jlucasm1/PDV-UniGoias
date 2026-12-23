@@ -9,7 +9,7 @@ $appName   = $_ENV['APPLICATION_NAME'] ?? 'PDV MASTER';
 $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '/' . ltrim($rota, '/'));
 // Vendedor: frente de caixa e catálogo (sem cadastros de usuários)
 $somenteCatalogo = (int) Session::get('idPerfil') === ConfigPerfil::vendedor();
-$assetVersion = '20261222';
+$assetVersion = '20261223';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">

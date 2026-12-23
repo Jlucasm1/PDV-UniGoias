@@ -37,9 +37,96 @@ $(document).ready(function () {
         } else if (evento.key === 'F4') {
             evento.preventDefault();
             $('#id_meio_pagamento').focus();
+        } else if (evento.key === 'F6') {
+            evento.preventDefault();
+            abrirModalPreVendaDiferencial();
         }
     });
+
+    var avisosPreVenda = sessionStorage.getItem('pdv_avisos_pre_venda');
+    if (avisosPreVenda) {
+        sessionStorage.removeItem('pdv_avisos_pre_venda');
+        try {
+            modalValidacao('Confira a pré-venda', JSON.parse(avisosPreVenda).map(fcEscape).join('<br>'));
+        } catch (e) {}
+    }
+
+    $('#numero_pre_venda_diferencial').on('keydown', function (evento) {
+        if (evento.key === 'Enter') {
+            evento.preventDefault();
+            importarPreVendaDiferencial($(this).val());
+        }
+    });
+    $('#modal-pre-venda-diferencial').on('shown.bs.modal', function () {
+        $('#numero_pre_venda_diferencial').val('').focus();
+    });
 });
+
+/* ---- Venda balcão: importar a pré-venda montada pelo vendedor ---- */
+
+function abrirModalPreVendaDiferencial() {
+    var importada = window.PDV_PRE_VENDA_IMPORTADA;
+    if (importada) {
+        modalValidacao('Pré-venda', 'A pré-venda Nº ' + Number(importada.numero) + ' já está neste caixa. Finalize a venda ou desfaça a importação.');
+        return;
+    }
+    $('#lista-pre-vendas-diferencial').html("<div style='padding:12px;color:#999'>Carregando...</div>");
+    $('#modal-pre-venda-diferencial').modal('show');
+    $.get(pdvBuildUrl("/pdvDiferencial/preVendasPendentes"), function (data) {
+        var r = parseJsonSeguro(data);
+        var lista = r && r.pre_vendas ? r.pre_vendas : [];
+        if (!lista.length) {
+            $('#lista-pre-vendas-diferencial').html("<div style='padding:12px;color:#999'>Nenhuma pré-venda aguardando caixa.</div>");
+            return;
+        }
+        var html = "<table class='table table-sm table-hover' style='font-size:13px'><thead><tr><th>Nº</th><th>Vendedor</th><th>Cliente</th>" +
+            "<th style='text-align:right'>Total</th><th>Validade</th><th></th></tr></thead><tbody>";
+        $.each(lista, function (i, p) {
+            var validade = String(p.validade || '');
+            html += "<tr><td><b>" + Number(p.numero) + "</b>" + (p.situacao === 'no_caixa' ? " <span class='badge badge-info'>neste caixa</span>" : '') + "</td>" +
+                "<td>" + fcEscape(p.vendedor) + "</td><td>" + (p.cliente ? fcEscape(p.cliente) : "<span style='opacity:.6'>Consumidor</span>") + "</td>" +
+                "<td style='text-align:right'>" + real(p.total) + "</td><td>" + fcEscape(validade.substr(8, 2) + '/' + validade.substr(5, 2) + ' ' + validade.substr(11, 5)) + "</td>" +
+                "<td><button type='button' class='btn btn-sm btn-primary' onclick='importarPreVendaDiferencial(" + Number(p.numero) + ")'>Importar</button></td></tr>";
+        });
+        $('#lista-pre-vendas-diferencial').html(html + "</tbody></table>");
+    });
+}
+
+function importarPreVendaDiferencial(numero) {
+    numero = String(numero || '').replace(/\D/g, '');
+    if (!numero) {
+        modalValidacao('Pré-venda', 'Informe o número da pré-venda.');
+        return;
+    }
+    $('#botao-confirmar-importacao-diferencial').prop('disabled', true);
+    $.post(pdvBuildUrl("/pdvDiferencial/importarPreVenda"), { numero: numero, _token: window.PDV_TOKEN }, function (data) {
+        var r = parseJsonSeguro(data);
+        $('#botao-confirmar-importacao-diferencial').prop('disabled', false);
+        if (!r || !r.status) {
+            modalValidacao('Pré-venda', fcEscape(r && r.message ? r.message : 'Não foi possível importar a pré-venda.'));
+            return;
+        }
+        if (r.avisos && r.avisos.length) {
+            sessionStorage.setItem('pdv_avisos_pre_venda', JSON.stringify(r.avisos));
+        }
+        window.location.reload();
+    }).fail(function (xhr) {
+        $('#botao-confirmar-importacao-diferencial').prop('disabled', false);
+        modalValidacao('Erro', 'Falha: HTTP ' + xhr.status);
+    });
+}
+
+function desfazerPreVendaDiferencial() {
+    if (!window.confirm('Desfazer a importação? Os itens saem do caixa e a pré-venda volta para a fila.')) return;
+    $.post(pdvBuildUrl("/pdvDiferencial/desfazerPreVenda"), { _token: window.PDV_TOKEN }, function (data) {
+        var r = parseJsonSeguro(data);
+        if (!r || !r.status) {
+            modalValidacao('Pré-venda', fcEscape(r && r.message ? r.message : 'Não foi possível desfazer a importação.'));
+            return;
+        }
+        window.location.reload();
+    });
+}
 
 function colocarProdutosNaMesa(id, item, seProdutoEsgotado) {
     if (seProdutoEsgotado == 'esgotado') {
