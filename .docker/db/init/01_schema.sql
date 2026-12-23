@@ -3,6 +3,9 @@
 -- Charset: utf8mb4 | Engine: InnoDB
 -- ================================================================
 
+-- Os arquivos estão em UTF-8: sem isto o cliente mysql lê como latin1 e grava os acentos quebrados.
+SET NAMES utf8mb4;
+
 CREATE DATABASE IF NOT EXISTS `pdvmaster`
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
