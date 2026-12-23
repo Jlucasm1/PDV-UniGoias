@@ -154,7 +154,7 @@ class LoginController extends Controller
 
         if (!is_null($hash)) {
             $usuario = new Usuario();
-            $user    = $usuario->findBy('remember_token', $hash);
+            $user    = $usuario->findBy('remember_token', LoginRemeber::hashToken($hash));
             if ($user) {
                 $usuario->update(['remember_token' => null, 'remember_expire_date' => null], $user->id);
             }

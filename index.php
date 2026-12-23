@@ -52,6 +52,22 @@ if (!defined('BASE_PATH')) {
     define('BASE_PATH',  __DIR__);
 }
 
+// ---- Cabeçalhos de segurança ------------------------------------
+// Não revela a versão do PHP.
+header_remove('X-Powered-By');
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+    // Anticlickjacking sem quebrar scripts/estilos inline já existentes.
+    header("Content-Security-Policy: frame-ancestors 'self'");
+    // HSTS só faz sentido sob HTTPS.
+    if ($isHttps) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+}
+
 // Extrair controller e method para helpers de menu ativo
 $uri   = trim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
 $parts = explode('/', $uri);

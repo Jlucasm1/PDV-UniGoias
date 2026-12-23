@@ -29,9 +29,13 @@ RUN echo "pt_BR.UTF-8 UTF-8" >> /etc/locale.gen && \
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg && \
     docker-php-ext-install pdo pdo_mysql zip gd mysqli soap
 
-# Habilitar mod_rewrite do Apache
-RUN a2enmod rewrite && \
+# Habilitar mod_rewrite/mod_headers do Apache
+RUN a2enmod rewrite headers && \
     a2dissite 000-default
+
+# Não divulgar a versão do Apache/SO no cabeçalho Server nem no rodapé de erro.
+RUN printf '\nServerTokens Prod\nServerSignature Off\n' >> /etc/apache2/conf-available/security.conf || \
+    printf '\nServerTokens Prod\nServerSignature Off\n' >> /etc/apache2/apache2.conf
 
 # Ajustar usuário www-data para uid 1000 (compatível com host Linux/Mac)
 RUN usermod -u 1000 -s /bin/bash www-data && groupmod -g 1000 www-data

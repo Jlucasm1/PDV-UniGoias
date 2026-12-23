@@ -73,8 +73,17 @@ class Logged
             return false;
         }
 
-        $user = (new Usuario)->findBy('remember_token', $hash);
+        $user = (new Usuario)->findBy('remember_token', LoginRemeber::hashToken($hash));
         if (!$user) {
+            return false;
+        }
+
+        // Usuário desativado não pode ser reconectado pelo cookie.
+        $deletedAt = $user->deleted_at ?? null;
+        $desativado = !empty($deletedAt) && substr((string) $deletedAt, 0, 10) !== '0000-00-00';
+        $statusInativo = isset($user->status) && (int) $user->status === 0;
+        if ($desativado || $statusInativo) {
+            $this->deleteRememberData($loginRemember, $user);
             return false;
         }
 
@@ -112,6 +121,9 @@ class Logged
 
     private function connectUserThroughCookie(stdClass $user)
     {
+        # Novo ID de sessão ao reconectar pelo cookie (mitiga fixação de sessão).
+        Session::regenerate();
+
         # Grava o Log de Acessos
         $log = new LogAcesso();
         $dados = [];
