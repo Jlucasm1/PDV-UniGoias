@@ -8,60 +8,11 @@ $isVendedor = $perfilAtual === ConfigPerfil::vendedor();
 $isSuperAdmin = $perfilAtual === ConfigPerfil::superAdmin();
 ?>
 <style>
-    .alerta-caixa-pendente {
-        border: 2px solid #f4b400;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #fff8db 0%, #fff3bf 100%);
-        box-shadow: 0 10px 24px rgba(244, 180, 0, 0.16);
-        margin-bottom: 18px;
-    }
-    .alerta-caixa-pendente .card-body {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 16px;
-        flex-wrap: wrap;
-    }
-    .alerta-caixa-pendente h4 {
-        margin-bottom: 6px;
-        color: #8a5a00;
-    }
-    .alerta-caixa-pendente p {
-        margin-bottom: 0;
-        color: #6d4c00;
-    }
-    .caixa-online-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 14px;
-        margin-bottom: 18px;
-    }
-    .caixa-online-card {
-        border: 1px solid #d6e6fb;
-        border-radius: 12px;
-        padding: 14px;
-        background: linear-gradient(180deg, #ffffff 0%, #f6fbff 100%);
-    }
-    .caixa-online-card h6 {
-        margin-bottom: 8px;
-        color: #1565C0;
-    }
-    .caixa-kpi {
-        font-size: 24px;
-        font-weight: 700;
-        color: #0D47A1;
-    }
-    .caixa-status-online {
-        color: #138a4b;
-        font-weight: 700;
-    }
-    .caixa-status-offline {
-        color: #b66b00;
-        font-weight: 700;
-    }
-    .caixa-home-card .card-body p:last-child {
-        margin-bottom: 0;
-    }
+    .alerta-caixa-pendente { border: 1px solid #fbdca5 !important; background: var(--pdv-warning-soft) !important; margin-bottom: 18px; }
+    .alerta-caixa-pendente .card-body { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .alerta-caixa-pendente h4 { margin: 0 0 6px; color: #78350f; font-size: 1.15rem; font-weight: 700; }
+    .alerta-caixa-pendente p { margin-bottom: 0; color: #78350f; }
+    .caixa-kpi { font-size: 24px; font-weight: 700; color: var(--pdv-primary-hover); }
 </style>
 
 <div class="content">
@@ -118,25 +69,28 @@ $isSuperAdmin = $perfilAtual === ConfigPerfil::superAdmin();
                     <div class="caixa-online-grid">
                         <?php foreach ($caixasOnline ?? [] as $caixa): ?>
                             <div class="caixa-online-card">
-                                <h6><?= htmlspecialchars($caixa->nome) ?></h6>
-                                <p>
-                                    Status:
+                                <div class="caixa-ficha-topo">
+                                    <h6><i class="fas fa-cash-register" aria-hidden="true"></i> <?= htmlspecialchars($caixa->nome) ?></h6>
                                     <?php if ((int) $caixa->online === 1): ?>
-                                        <span class="caixa-status-online">Online</span>
+                                        <span class="badge badge-success"><i class="fas fa-circle" aria-hidden="true" style="font-size:7px"></i> Online</span>
                                     <?php elseif (!empty($caixa->id_caixa_sessao)): ?>
-                                        <span class="caixa-status-offline">Aberto sem atividade recente</span>
+                                        <span class="badge badge-warning">Aberto, sem atividade recente</span>
                                     <?php else: ?>
-                                        <span class="text-muted">Livre</span>
+                                        <span class="badge badge-secondary">Livre</span>
                                     <?php endif; ?>
-                                </p>
-                                <p>Usuário: <strong><?= !empty($caixa->usuario_nome) ? htmlspecialchars($caixa->usuario_nome) : 'Nenhum' ?></strong></p>
-                                <p>Abertura: <strong><?= !empty($caixa->aberto_em) ? date('d/m/Y H:i', strtotime($caixa->aberto_em)) : 'Sem sessão' ?></strong></p>
-                                <p>Última atividade: <strong><?= !empty($caixa->ultima_atividade_em) ? date('d/m/Y H:i', strtotime($caixa->ultima_atividade_em)) : 'Sem atividade' ?></strong></p>
-                                <p>Vendas: <strong><?= (int) ($caixa->quantidade_vendas ?? 0) ?></strong></p>
-                                <p>Faturamento: <strong>R$ <?= real($caixa->faturamento ?? 0) ?></strong></p>
-                                <p>Recebido do crediário: <strong>R$ <?= real($caixa->recebido_crediario ?? 0) ?></strong></p>
+                                </div>
+                                <dl class="caixa-ficha-dados">
+                                    <div><dt>Operador</dt><dd><?= !empty($caixa->usuario_nome) ? htmlspecialchars($caixa->usuario_nome) : '—' ?></dd></div>
+                                    <div><dt>Abertura</dt><dd><?= !empty($caixa->aberto_em) ? date('d/m/Y H:i', strtotime($caixa->aberto_em)) : '—' ?></dd></div>
+                                    <div><dt>Última atividade</dt><dd><?= !empty($caixa->ultima_atividade_em) ? date('d/m/Y H:i', strtotime($caixa->ultima_atividade_em)) : '—' ?></dd></div>
+                                    <div><dt>Vendas</dt><dd><?= (int) ($caixa->quantidade_vendas ?? 0) ?></dd></div>
+                                    <div><dt>Faturamento</dt><dd>R$ <?= real($caixa->faturamento ?? 0) ?></dd></div>
+                                    <div><dt>Recebido do crediário</dt><dd>R$ <?= real($caixa->recebido_crediario ?? 0) ?></dd></div>
+                                </dl>
                                 <?php if (!empty($caixa->id_caixa_sessao)): ?>
-                                    <p><a href="<?= BASEURL ?>/caixa/fechamento/<?= (int) $caixa->id_caixa_sessao ?>">Ver conferência / sangria</a></p>
+                                    <a class="btn btn-sm btn-outline-primary" href="<?= BASEURL ?>/caixa/fechamento/<?= (int) $caixa->id_caixa_sessao ?>">
+                                        <i class="fas fa-clipboard-check" aria-hidden="true"></i> Ver conferência e sangria
+                                    </a>
                                 <?php endif; ?>
                             </div>
                         <?php endforeach; ?>

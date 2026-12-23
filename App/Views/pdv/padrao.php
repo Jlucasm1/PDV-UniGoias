@@ -126,15 +126,15 @@ Session::delete('ultimo_comprovante');
                         <i class="<?php echo ConfigPdv::iconeTipo(ConfigPdv::TIPO_PADRAO); ?>"></i>
                         <?php echo ConfigPdv::nomeTipo(ConfigPdv::TIPO_PADRAO); ?>
                     </h5>
-                    <small style="opacity:.75;">
-                        Frente de caixa com passagem rápida de itens e fechamento direto no balcão.
+                    <small>
+                        Passagem rápida de itens e fechamento direto no balcão.
+                        Atalhos: <kbd>F2</kbd> código de barras, <kbd>F4</kbd> pagamento, <kbd>F6</kbd> pré-venda
                     </small>
                 </div>
-                <div style="display:flex;gap:8px;align-items:center">
-                    <button type="button" class="btn btn-outline-primary btn-sm" id="botao-importar-pre-venda" onclick="abrirModalPreVendaPadrao()">
-                        <i class="fas fa-file-import"></i> Importar pré-venda <small>(F6)</small>
+                <div class="pdv-page-actions">
+                    <button type="button" class="btn btn-outline-primary" id="botao-importar-pre-venda" onclick="abrirModalPreVendaPadrao()">
+                        <i class="fas fa-file-import" aria-hidden="true"></i> Importar pré-venda <kbd>F6</kbd>
                     </button>
-                    <span class="badge badge-primary" style="padding:8px 12px;font-size:12px;">Venda rápida</span>
                 </div>
             </div>
         </div>

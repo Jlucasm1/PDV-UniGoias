@@ -72,19 +72,19 @@ use System\HtmlComponents\Modal\Modal;
                                 <span class="badge-ok"><?php echo $produto->quantidade; ?> un</span>
                             <?php endif; ?>
                         <?php else: ?>
-                            <span style="color:#bbb;font-size:11px">sem controle</span>
+                            <span class="text-muted" style="font-size:12px">Sem controle</span>
                         <?php endif; ?>
                     </td>
                     <td style="text-align:right">
-                        <button class="btn btn-sm btn-primary"
+                        <button type="button" class="btn btn-sm btn-outline-primary"
                                 onclick="abrirModal('<?php echo $produto->id; ?>')"
-                                title="Editar">
-                            <i class="fas fa-edit"></i>
+                                title="Editar" aria-label="Editar <?php echo e($produto->nome); ?>">
+                            <i class="fas fa-pen" aria-hidden="true"></i>
                         </button>
-                        <button class="btn btn-sm btn-danger"
+                        <button type="button" class="btn btn-sm btn-outline-danger" aria-label="Excluir <?php echo e($produto->nome); ?>"
                                 onclick="excluirProduto('<?php echo $produto->id; ?>', <?php echo json_encode(normalizaTexto($produto->nome), JSON_UNESCAPED_UNICODE); ?>)"
                                 title="Excluir">
-                            <i class="fas fa-trash-alt"></i>
+                            <i class="fas fa-trash-alt" aria-hidden="true"></i>
                         </button>
                     </td>
                 </tr>

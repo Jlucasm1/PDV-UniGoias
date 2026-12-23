@@ -4,136 +4,81 @@ use System\Session\Session;
 
 $perfilAtual = (int) Session::get('idPerfil');
 $isVendedor = $perfilAtual === ConfigPerfil::vendedor();
+$temAcessoGerencial = in_array($perfilAtual, ConfigPerfil::perfisComAcessoGerencial(), true);
 $caixaAberto = (bool) Session::get('idCaixaSessao');
 $pdvBloqueadoParaVendedor = $isVendedor && !$caixaAberto;
+$pdvDiferencial = (int) ($configPdv->id_tipo_pdv ?? 1) !== 1;
+$rotaPdv = $pdvDiferencial ? 'pdvDiferencial' : 'pdvPadrao';
 $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '/' . ltrim($rota, '/'));
+
+// Item do menu: marca a rota atual (classe + aria-current) com o helper existente.
+$item = static function (string $rota, string $icone, string $rotulo, string $rotaAtiva = '', string $tag = '') use ($tabUrl): void {
+    ob_start();
+    currentRouteFromMenu($rotaAtiva !== '' ? $rotaAtiva : $rota);
+    $ativo = trim((string) ob_get_clean()) !== '';
+    ?>
+        <li>
+            <a href="<?= $tabUrl($rota) ?>" class="<?= $ativo ? 'currentRouteFromMenu' : '' ?>" <?= $ativo ? 'aria-current="page"' : '' ?>>
+                <i class="<?= $icone ?>" aria-hidden="true"></i>
+                <p><?= e($rotulo) ?><?php if ($tag !== ''): ?> <span class="pdv-nav-tag"><?= e($tag) ?></span><?php endif; ?></p>
+            </a>
+        </li>
+    <?php
+};
 ?>
 <div class="sidebar-wrapper">
-    <ul class="nav">
+    <ul class="nav" aria-label="Menu principal">
 
+        <?php $item('home', 'fas fa-th-large', $isVendedor ? 'Início / Meu caixa' : 'Painel'); ?>
+
+        <li class="pdv-nav-section" role="presentation">Vendas</li>
+
+        <?php if ($pdvBloqueadoParaVendedor): ?>
         <li>
-            <a href="<?= $tabUrl('home') ?>" class="<?php currentRouteFromMenu('home', 'inicioBorder') ?>">
-                <i class="fas fa-tachometer-alt"></i>
-                <p><?= $isVendedor ? 'Início / Meu Caixa' : 'Dashboard' ?></p>
+            <a href="#" class="disabled" aria-disabled="true" onclick="return false;" title="Abra um caixa para acessar o PDV.">
+                <i class="fas fa-cash-register" aria-hidden="true"></i>
+                <p>
+                    <span>Frente de caixa<span class="pdv-nav-hint"><i class="fas fa-lock" aria-hidden="true" style="width:auto;font-size:10px;margin-right:4px"></i>Abra um caixa para usar</span></span>
+                </p>
             </a>
         </li>
-
-        <li>
-            <?php if ((int)($configPdv->id_tipo_pdv ?? 1) === 1): ?>
-                <a href="<?= $pdvBloqueadoParaVendedor ? '#' : $tabUrl('pdvPadrao') ?>"
-                   class="<?php currentRouteFromMenu('pdvPadrao', 'pdvBorder') ?> <?= $pdvBloqueadoParaVendedor ? 'disabled' : '' ?>"
-                   <?= $pdvBloqueadoParaVendedor ? 'onclick="return false;"' : '' ?>
-                   title="<?= $pdvBloqueadoParaVendedor ? 'Abra um caixa para acessar o PDV.' : '' ?>">
-                    <i class="fas fa-cash-register"></i>
-                    <p>
-                        PDV <small style="float:right;opacity:.5">Padrão</small>
-                        <?php if ($pdvBloqueadoParaVendedor): ?>
-                            <small style="display:block;float:none;opacity:.75;margin-top:4px;">Bloqueado até abrir caixa</small>
-                        <?php endif; ?>
-                    </p>
-                </a>
-            <?php else: ?>
-                <a href="<?= $pdvBloqueadoParaVendedor ? '#' : $tabUrl('pdvDiferencial') ?>"
-                   class="<?php currentRouteFromMenu('pdvDiferencial', 'pdvBorder') ?> <?= $pdvBloqueadoParaVendedor ? 'disabled' : '' ?>"
-                   <?= $pdvBloqueadoParaVendedor ? 'onclick="return false;"' : '' ?>
-                   title="<?= $pdvBloqueadoParaVendedor ? 'Abra um caixa para acessar o PDV.' : '' ?>">
-                    <i class="fas fa-cash-register"></i>
-                    <p>
-                        PDV <small style="float:right;opacity:.5">Diferencial</small>
-                        <?php if ($pdvBloqueadoParaVendedor): ?>
-                            <small style="display:block;float:none;opacity:.75;margin-top:4px;">Bloqueado até abrir caixa</small>
-                        <?php endif; ?>
-                    </p>
-                </a>
-            <?php endif; ?>
-        </li>
-
-        <li>
-            <a href="<?= $tabUrl('preVenda') ?>" class="<?php currentRouteFromMenu('preVenda', 'pdvBorder') ?>">
-                <i class="fas fa-store"></i>
-                <p>Venda Balcão <small style="float:right;opacity:.5">Pré-venda</small></p>
-            </a>
-        </li>
-
-        <?php if (in_array((int) Session::get('idPerfil'), ConfigPerfil::perfisComAcessoGerencial(), true)): ?>
-        <li>
-            <a href="<?= $tabUrl('produto') ?>" class="<?php currentRouteFromMenu('produto', 'produtoBorder') ?>">
-                <i class="fas fa-box-open"></i>
-                <p>Produtos</p>
-            </a>
-        </li>
+        <?php else: ?>
+            <?php $item($rotaPdv, 'fas fa-cash-register', 'Frente de caixa', '', $pdvDiferencial ? 'Diferencial' : 'Padrão'); ?>
         <?php endif; ?>
 
-        <li>
-            <a href="<?= $tabUrl('catalogo') ?>" class="<?php currentRouteFromMenu('catalogo', 'produtoBorder') ?>">
-                <i class="fas fa-tags"></i>
-                <p>Consulta de Preços</p>
-            </a>
-        </li>
+        <?php $item('preVenda', 'fas fa-store', 'Venda balcão', '', 'Pré-venda'); ?>
+        <?php $item('crediario', 'fas fa-handshake', 'Crediário'); ?>
+        <?php $item('catalogo', 'fas fa-search-dollar', 'Consulta de preços', 'catalogo/index'); ?>
 
-        <li>
-            <a href="<?= $tabUrl('crediario') ?>" class="<?php currentRouteFromMenu('crediario', 'clienteBorder') ?>">
-                <i class="fas fa-handshake"></i>
-                <p>Crediário</p>
-            </a>
-        </li>
+        <?php if (!$isVendedor): ?>
+            <?php $item('pedido', 'fas fa-clipboard-list', 'Pedidos'); ?>
+        <?php endif; ?>
 
-        <?php if ((new \App\Rules\CatalogoAcesso())->podeGerenciarCatalogo()): ?>
-        <li>
-            <a href="<?= $tabUrl('catalogo/gerenciar') ?>">
-                <i class="fas fa-book"></i>
-                <p>Catálogo</p>
-            </a>
-        </li>
+        <?php $podeGerenciarCatalogo = (new \App\Rules\CatalogoAcesso())->podeGerenciarCatalogo(); ?>
+        <?php if ($temAcessoGerencial || $podeGerenciarCatalogo || !$isVendedor): ?>
+        <li class="pdv-nav-section" role="presentation">Cadastros</li>
+        <?php endif; ?>
+
+        <?php if ($temAcessoGerencial): ?>
+            <?php $item('produto', 'fas fa-box', 'Produtos'); ?>
         <?php endif; ?>
 
         <?php if (!$isVendedor): ?>
-        <li>
-            <a href="<?= $tabUrl('cliente') ?>" class="<?php currentRouteFromMenu('cliente', 'clienteBorder') ?>">
-                <i class="fas fa-user-tie"></i>
-                <p>Clientes</p>
-            </a>
-        </li>
-
-        <li>
-            <a href="<?= $tabUrl('pedido') ?>" class="<?php currentRouteFromMenu('pedido', 'clienteBorder') ?>">
-                <i class="fas fa-shopping-basket"></i>
-                <p>Pedidos</p>
-            </a>
-        </li>
-
-        <?php if (in_array((int) Session::get('idPerfil'), ConfigPerfil::perfisComAcessoGerencial(), true)): ?>
-        <li>
-            <a href="<?= $tabUrl('fiscal') ?>" class="<?php currentRouteFromMenu('fiscal', 'relatorioBorder') ?>">
-                <i class="fas fa-landmark"></i>
-                <p>Fiscal CBS/IBS</p>
-            </a>
-        </li>
+            <?php $item('cliente', 'fas fa-user-friends', 'Clientes'); ?>
         <?php endif; ?>
 
-        <?php if (in_array((int) Session::get('idPerfil'), ConfigPerfil::perfisComAcessoGerencial(), true)): ?>
-        <li>
-            <a href="<?= $tabUrl('relatorio/vendasPorPeriodo') ?>" class="<?php currentRouteFromMenu('relatorio', 'relatorioBorder') ?>">
-                <i class="fas fa-chart-bar"></i>
-                <p>Relatórios</p>
-            </a>
-        </li>
+        <?php if ($podeGerenciarCatalogo): ?>
+            <?php $item('catalogo/gerenciar', 'fas fa-book-open', 'Catálogo', 'catalogo/gerenciar'); ?>
         <?php endif; ?>
 
-        <?php if (in_array((int) Session::get('idPerfil'), ConfigPerfil::perfisComAcessoGerencial(), true)): ?>
-        <li>
-            <a href="<?= $tabUrl('fluxoDeCaixa/index') ?>" class="<?php currentRouteFromMenu('fluxoDeCaixa', 'fluxoBorder') ?>">
-                <i class="fas fa-money-bill-wave"></i>
-                <p>Caixa</p>
-            </a>
-        </li>
-        <li>
-            <a href="<?= $tabUrl('caixa/fechamentos') ?>" class="<?php currentRouteFromMenu('caixa', 'fluxoBorder') ?>">
-                <i class="fas fa-clipboard-check"></i>
-                <p>Fechamentos</p>
-            </a>
-        </li>
-        <?php endif; ?>
+        <?php if ($temAcessoGerencial && !$isVendedor): ?>
+        <li class="pdv-nav-section" role="presentation">Financeiro</li>
+            <?php $item('fluxoDeCaixa/index', 'fas fa-wallet', 'Fluxo de caixa', 'fluxoDeCaixa'); ?>
+            <?php $item('caixa/fechamentos', 'fas fa-clipboard-check', 'Fechamentos', 'caixa'); ?>
+
+        <li class="pdv-nav-section" role="presentation">Gestão</li>
+            <?php $item('relatorio/vendasPorPeriodo', 'fas fa-chart-bar', 'Relatórios', 'relatorio'); ?>
+            <?php $item('fiscal', 'fas fa-file-invoice-dollar', 'Fiscal', '', 'CBS/IBS'); ?>
         <?php endif; ?>
     </ul>
 </div>
