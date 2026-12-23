@@ -68,6 +68,10 @@ class FrenteCaixaSchema
             'id_meio_pagamento' => 'INT DEFAULT NULL',
             'data_compensacao'  => 'DATE DEFAULT NULL',
         ],
+        // Venda balcão (migração 010): coluna que chegou depois da primeira versão da tabela.
+        'pre_vendas' => [
+            'id_usuario_caixa' => "INT DEFAULT NULL COMMENT 'Operador que importou no PDV'",
+        ],
         'produtos_pedidos' => [],
     ];
 
