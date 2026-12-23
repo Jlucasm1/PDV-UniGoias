@@ -49,8 +49,19 @@ SET @crediario_correto  = (SELECT MIN(`id`) FROM `meios_pagamentos` WHERE BINARY
 
 UPDATE `vendas` SET `id_meio_pagamento` = @crediario_correto
  WHERE @crediario_correto IS NOT NULL AND `id_meio_pagamento` = @crediario_quebrado;
-UPDATE `crediario_recebimentos` SET `id_meio_pagamento` = @crediario_correto
- WHERE @crediario_correto IS NOT NULL AND `id_meio_pagamento` = @crediario_quebrado;
+
+-- crediario_recebimentos só existe a partir da migração 004: em bancos mais antigos
+-- o comando é montado apenas se a tabela existir (citar a tabela daria erro).
+SET @tem_recebimentos = (SELECT COUNT(*) FROM information_schema.TABLES
+ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'crediario_recebimentos');
+SET @sql_recebimentos = IF(@tem_recebimentos > 0 AND @crediario_correto IS NOT NULL AND @crediario_quebrado IS NOT NULL,
+ CONCAT('UPDATE `crediario_recebimentos` SET `id_meio_pagamento` = ', @crediario_correto,
+        ' WHERE `id_meio_pagamento` = ', @crediario_quebrado),
+ 'DO 0');
+PREPARE stmt_recebimentos FROM @sql_recebimentos;
+EXECUTE stmt_recebimentos;
+DEALLOCATE PREPARE stmt_recebimentos;
+
 DELETE FROM `meios_pagamentos`
  WHERE @crediario_correto IS NOT NULL AND `id` = @crediario_quebrado;
 
