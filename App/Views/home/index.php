@@ -465,7 +465,7 @@ $isSuperAdmin = $perfilAtual === ConfigPerfil::superAdmin();
 </div>
 <?php endif; ?>
 
-<script src="<?= BASEURL ?>/assets/js/plugins/chartjs.min.js"></script>
+<script src="<?= BASEURL ?>/assets/js/plugins/chartjs.min.js?v=2.9.4"></script>
 <script>
 const vendasDia = <?= json_encode(array_reverse((array)($quantidadeVendasPorDia ?? []))) ?>;
 new Chart(document.getElementById('chartVendasDia'), {
