@@ -15,6 +15,27 @@ $assetVersion = '20261222';
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8"/>
+<?php if (Session::semAbaIdentificada() && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'): ?>
+    <script>
+    // Página aberta sem ?tab= (URL digitada ou favorito): recarrega já na aba do navegador.
+    // Sem isso a página nasce na sessão "_default" e o JS opera em outra (carrinho e token divergem).
+    (function () {
+        try {
+            var chave = 'pdv_master_tab_id';
+            var aba = window.sessionStorage.getItem(chave);
+            if (!aba) {
+                aba = 'tab_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+                window.sessionStorage.setItem(chave, aba);
+            }
+            var url = new URL(window.location.href);
+            if (!url.searchParams.get('tab')) {
+                url.searchParams.set('tab', aba);
+                window.location.replace(url.toString());
+            }
+        } catch (e) {}
+    })();
+    </script>
+<?php endif; ?>
     <base href="<?= BASEURL ?>">
     <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no"/>

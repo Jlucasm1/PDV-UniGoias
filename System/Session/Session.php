@@ -97,6 +97,12 @@ class Session
         return self::$currentTabId;
     }
 
+    /** Requisição sem identificação de aba (URL digitada, favorito, link externo). */
+    public static function semAbaIdentificada(): bool
+    {
+        return self::$currentTabId === self::DEFAULT_TAB;
+    }
+
     public static function appendTabToUrl(string $url): string
     {
         if (self::$currentTabId === self::DEFAULT_TAB || self::$currentTabId === '') {
