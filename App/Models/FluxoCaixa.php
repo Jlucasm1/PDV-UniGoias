@@ -34,22 +34,24 @@ class FluxoCaixa extends Model
 
         try {
             // Busca entradas e saídas separadamente para evitar GROUP BY vazio
-            $entradas = $this->queryGetOne(
+            $entradas = $this->prepareGetOne(
                 "SELECT COALESCE(SUM(valor), 0) AS total
                  FROM fluxo_caixa
                  WHERE tipo_movimento = 1
-                   AND id_empresa = {$idEmpresa}
-                   AND DATE(created_at) BETWEEN '{$de}' AND '{$ate}'
-                   AND deleted_at IS NULL"
+                   AND id_empresa = ?
+                   AND DATE(created_at) BETWEEN ? AND ?
+                   AND deleted_at IS NULL",
+                [(int) $idEmpresa, $de, $ate]
             );
 
-            $saidas = $this->queryGetOne(
+            $saidas = $this->prepareGetOne(
                 "SELECT COALESCE(SUM(valor), 0) AS total
                  FROM fluxo_caixa
                  WHERE tipo_movimento = 0
-                   AND id_empresa = {$idEmpresa}
-                   AND DATE(created_at) BETWEEN '{$de}' AND '{$ate}'
-                   AND deleted_at IS NULL"
+                   AND id_empresa = ?
+                   AND DATE(created_at) BETWEEN ? AND ?
+                   AND deleted_at IS NULL",
+                [(int) $idEmpresa, $de, $ate]
             );
 
             $query->entradas = (float) ($entradas->total ?? 0);
@@ -92,11 +94,12 @@ class FluxoCaixa extends Model
             $queryTipoPeriodo = "DATE(data)";
         }
 
-        $query = $this->query(
+        $query = $this->prepare(
             "SELECT * FROM fluxo_caixa
-             WHERE id_empresa = {$idEmpresa}
-               AND {$queryTipoPeriodo} BETWEEN '{$de}' AND '{$ate}'
-               AND deleted_at IS NULL"
+             WHERE id_empresa = ?
+               AND {$queryTipoPeriodo} BETWEEN ? AND ?
+               AND deleted_at IS NULL",
+            [(int) $idEmpresa, $de, $ate]
         );
 
         // Se marcado para retirar PDV do Fluxo de Caixa
@@ -128,8 +131,8 @@ class FluxoCaixa extends Model
     {
         $de = $periodo['de'];
         $ate = $periodo['ate'];
-        $filtroUsuarioVendas = $idUsuario ? " AND v.id_usuario = {$idUsuario}" : '';
-        $filtroUsuarioLogs = $idUsuario ? " AND la.id_usuario = {$idUsuario}" : '';
+        $filtroUsuarioVendas = $idUsuario ? " AND v.id_usuario = ?" : '';
+        $filtroUsuarioLogs = $idUsuario ? " AND la.id_usuario = ?" : '';
 
         $resumo = (object) [
             'caixas_online' => 0,
@@ -144,7 +147,12 @@ class FluxoCaixa extends Model
             return $resumo;
         }
 
-        $dadosVendas = $this->queryGetOne(
+        $paramsVendas = [(int) $idEmpresa, $de, $ate];
+        if ($idUsuario) {
+            $paramsVendas[] = (int) $idUsuario;
+        }
+
+        $dadosVendas = $this->prepareGetOne(
             "SELECT
                 COUNT(DISTINCT v.id_usuario) AS caixas_ativos,
                 COALESCE(SUM(v.valor), 0) AS faturamento_total,
@@ -156,20 +164,27 @@ class FluxoCaixa extends Model
                 GROUP_CONCAT(DISTINCT u.nome ORDER BY u.nome SEPARATOR ', ') AS usuarios_conectados
             FROM vendas v
             INNER JOIN usuarios u ON u.id = v.id_usuario
-            WHERE v.id_empresa = {$idEmpresa}
-              AND DATE(v.created_at) BETWEEN '{$de}' AND '{$ate}'
+            WHERE v.id_empresa = ?
+              AND DATE(v.created_at) BETWEEN ? AND ?
               AND v.deleted_at IS NULL
-              {$filtroUsuarioVendas}"
+              {$filtroUsuarioVendas}",
+            $paramsVendas
         );
 
-        $dadosOnline = $this->queryGetOne(
+        $paramsOnline = [(int) $idEmpresa];
+        if ($idUsuario) {
+            $paramsOnline[] = (int) $idUsuario;
+        }
+
+        $dadosOnline = $this->prepareGetOne(
             "SELECT COUNT(DISTINCT la.id_usuario) AS caixas_online
             FROM log_acessos la
             INNER JOIN usuarios u ON u.id = la.id_usuario
-            WHERE la.id_empresa = {$idEmpresa}
+            WHERE la.id_empresa = ?
               AND la.created_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
               AND u.status = 1
-              {$filtroUsuarioLogs}"
+              {$filtroUsuarioLogs}",
+            $paramsOnline
         );
 
         $resumo->caixas_online = (int) ($dadosOnline->caixas_online ?? 0);
@@ -192,7 +207,7 @@ class FluxoCaixa extends Model
             return [];
         }
 
-        return $this->query(
+        return $this->prepare(
             "SELECT
                 u.id,
                 u.nome,
@@ -224,7 +239,7 @@ class FluxoCaixa extends Model
             LEFT JOIN vendas v
                 ON v.id_usuario = u.id
                AND v.id_empresa = {$idEmpresa}
-               AND DATE(v.created_at) BETWEEN '{$de}' AND '{$ate}'
+               AND DATE(v.created_at) BETWEEN ? AND ?
                AND v.deleted_at IS NULL
             WHERE u.id_empresa = {$idEmpresa}
               AND u.status = 1
@@ -235,7 +250,8 @@ class FluxoCaixa extends Model
               {$filtroUsuario}
             GROUP BY u.id, u.nome, u.imagem, u.status
             HAVING quantidade_vendas > 0 OR ultimo_acesso IS NOT NULL
-            ORDER BY online DESC, ultima_venda DESC, u.nome ASC"
+            ORDER BY online DESC, ultima_venda DESC, u.nome ASC",
+            [$de, $ate]
         );
     }
 

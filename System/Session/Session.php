@@ -17,10 +17,20 @@ class Session
     public static function start(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
+            // Rejeita IDs de sessão não emitidos pelo servidor (mitiga fixação de sessão).
+            ini_set('session.use_strict_mode', '1');
+
+            // Secure só quando a requisição é HTTPS, para não quebrar ambientes HTTP internos.
+            $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (($_SERVER['SERVER_PORT'] ?? null) == 443)
+                || (strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+
             session_name('pdv_master_session');
             session_start([
                 'cookie_httponly' => true,
-                'cookie_samesite' => 'Lax',
+                // Strict bloqueia o envio do cookie em requisições cross-site (fecha o CSRF via GET).
+                'cookie_samesite' => 'Strict',
+                'cookie_secure'   => $https,
             ]);
         }
 
@@ -66,6 +76,17 @@ class Session
         $value = $bucket['_flash'][$key] ?? null;
         unset($bucket['_flash'][$key]);
         return $value;
+    }
+
+    /**
+     * Gera um novo ID de sessão preservando os dados (mitiga fixação de sessão).
+     * Deve ser chamado logo após autenticar o usuário.
+     */
+    public static function regenerate(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
     }
 
     public static function logout(): void

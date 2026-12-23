@@ -46,6 +46,16 @@ class ClienteEnderecoController extends Controller
             $dados['id_empresa'] = $this->idEmpresa;
             $dados['numero'] = isset($dados['numero']) ? preg_replace('/\D+/', '', (string) $dados['numero']) : null;
 
+            # O cliente informado precisa pertencer à empresa logada (evita anexar endereço a cliente de outra empresa).
+            $donoCliente = (new Cliente())->find((int) ($dados['id_cliente'] ?? 0));
+            if (!$donoCliente || (int) $donoCliente->id_empresa !== $this->idEmpresa) {
+                if ($this->isAjaxRequest()) {
+                    echo json_encode(['status' => false, 'message' => 'Cliente inválido.']);
+                    return;
+                }
+                return $this->get->redirectTo("cliente");
+            }
+
             try {
                 if (empty($dados['numero'])) {
                     throw new \InvalidArgumentException('O número do endereço deve conter apenas dígitos.');
@@ -71,7 +81,16 @@ class ClienteEnderecoController extends Controller
     public function update()
     {
         $clienteEndereco = new ClienteEndereco();
-        $dadosClienteEndereco = $clienteEndereco->find($this->post->data()->id);
+        $dadosClienteEndereco = $clienteEndereco->find((int) ($this->post->data()->id ?? 0));
+
+        if (!$dadosClienteEndereco || (int) $dadosClienteEndereco->id_empresa !== $this->idEmpresa) {
+            if ($this->isAjaxRequest()) {
+                echo json_encode(['status' => false, 'message' => 'Endereço inválido.']);
+                return;
+            }
+            return $this->get->redirectTo("cliente");
+        }
+
         $dados = (array)$this->post->only([
             'cep', 'endereco', 'bairro', 'cidade',
             'estado', 'numero', 'complemento', 'codigo_municipio'
@@ -128,7 +147,12 @@ class ClienteEnderecoController extends Controller
 
         if ($idEnderecoCliente) {
             $clienteEndereco = new ClienteEndereco();
-            $clienteEndereco = $clienteEndereco->find($idEnderecoCliente);
+            $clienteEndereco = $clienteEndereco->find((int) $idEnderecoCliente);
+
+            if (!$clienteEndereco || (int) $clienteEndereco->id_empresa !== $this->idEmpresa) {
+                echo '<div class="alert alert-danger mb-0">Endereço não encontrado.</div>';
+                return;
+            }
         }
 
         $this->view('clienteEndereco/formulario', null,
@@ -141,7 +165,12 @@ class ClienteEnderecoController extends Controller
     public function modalVisualizarEnderecos($idCliente)
     {
         $cliente = new Cliente();
-        $cliente = $cliente->find(out64($idCliente));
+        $cliente = $cliente->find((int) out64($idCliente));
+
+        if (!$cliente || (int) $cliente->id_empresa !== $this->idEmpresa) {
+            echo '<div class="alert alert-danger mb-0">Cliente não encontrado.</div>';
+            return;
+        }
 
         $clienteEndereco = new ClienteEndereco();
         $clienteEnderecos = $clienteEndereco->enderecos($cliente->id);

@@ -32,7 +32,7 @@ class Empresa extends Model
             return false;
         }
 
-        $query = $this->query("SELECT * FROM empresas WHERE email = '{$email}'");
+        $query = $this->prepare("SELECT id FROM empresas WHERE email = ? LIMIT 1", [$email]);
         if (count($query) > 0) {
             return true;
         }

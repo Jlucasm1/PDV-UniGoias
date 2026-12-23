@@ -25,9 +25,9 @@
         <?php foreach ($clienteEnderecos as $endereco): ?>
             <tr>
                 <td>
-                    <?php echo $endereco->endereco ?> <b>Nª</b> <?php echo $endereco->numero; ?>
+                    <?php echo e($endereco->endereco) ?> <b>Nª</b> <?php echo e($endereco->numero); ?>
                 </td>
-                <td><?php echo $endereco->cidade; ?></td>
+                <td><?php echo e($endereco->cidade); ?></td>
 
                 <td style="text-align:right">
                     <div class="btn-group" role="group">

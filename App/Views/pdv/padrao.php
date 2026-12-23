@@ -281,7 +281,7 @@ Session::delete('ultimo_comprovante');
                     <select class="form-control" name="id_usuario" id="id_usuario_padrao">
                         <?php foreach ($usuarios as $usuario): ?>
                             <option value="<?php echo $usuario->id; ?>" <?php echo $usuario->id == Session::get('idUsuario') ? 'selected' : ''; ?>>
-                                <?php echo $usuario->nome; ?>
+                                <?php echo e($usuario->nome); ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

@@ -116,12 +116,26 @@ class CatalogoFeatureTest extends TestCase
         return ['status' => $status, 'body' => $body, 'cookies' => $m[1] ?? [], 'json' => json_decode($body, true)];
     }
 
+    /** Mescla cookies mantendo o último valor por nome (como um navegador faz com Set-Cookie). */
+    private function mesclarCookies(array ...$listas): string
+    {
+        $map = [];
+        foreach ($listas as $lista) {
+            foreach ($lista as $c) {
+                $partes = explode('=', $c, 2);
+                $map[trim($partes[0])] = trim($c);
+            }
+        }
+        return implode('; ', $map);
+    }
+
     private function login(string $email): array
     {
         $pagina = $this->http('GET', '/login', null);
-        $cookie = implode('; ', $pagina['cookies']);
+        $cookie = $this->mesclarCookies($pagina['cookies']);
         $r = $this->http('POST', '/login/logar', $cookie, ['email' => $email, 'password' => self::SENHA]);
-        $cookie = implode('; ', array_merge($pagina['cookies'], $r['cookies']));
+        // session_regenerate_id troca o ID no login: mantém apenas o cookie mais recente por nome.
+        $cookie = $this->mesclarCookies($pagina['cookies'], $r['cookies']);
         $home = $this->http('GET', '/catalogo', $cookie);
         $this->assertSame(200, $home['status'], "Login falhou para {$email}");
         preg_match('/var TOKEN = "([a-f0-9]+)"/', $home['body'], $t);

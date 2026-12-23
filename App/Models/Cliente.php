@@ -70,7 +70,7 @@ class Cliente extends Model
             return false;
         }
 
-        $query = $this->query("SELECT * FROM clientes WHERE email = '{$email}'");
+        $query = $this->prepare("SELECT id FROM clientes WHERE email = ? LIMIT 1", [$email]);
         if (count($query) > 0) {
             return true;
         }
@@ -84,7 +84,7 @@ class Cliente extends Model
             return false;
         }
 
-        $query = $this->query("SELECT * FROM clientes WHERE cnpj = '{$cnpj}'");
+        $query = $this->prepare("SELECT id FROM clientes WHERE cnpj = ? LIMIT 1", [$cnpj]);
         if (count($query) > 0) {
             return true;
         }
@@ -98,7 +98,7 @@ class Cliente extends Model
             return false;
         }
 
-        $query = $this->query("SELECT * FROM clientes WHERE cpf = '{$cpf}'");
+        $query = $this->prepare("SELECT id FROM clientes WHERE cpf = ? LIMIT 1", [$cpf]);
         if (count($query) > 0) {
             return true;
         }

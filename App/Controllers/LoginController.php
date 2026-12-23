@@ -6,6 +6,7 @@ use App\Config\ConfigPerfil;
 use App\Models\Caixa;
 use App\Models\CaixaSessao;
 use App\Models\LogAcesso;
+use App\Models\LoginTentativa;
 use App\Models\Perfil;
 use App\Models\Usuario;
 use App\Rules\Logged;
@@ -69,10 +70,30 @@ class LoginController extends Controller
         $password = $this->post->data()->password ?? '';
         $remember = ($this->post->data()->remember ?? '') === 'on';
 
+        // Proteção contra força-bruta: bloqueia temporariamente após várias falhas (IP+email).
+        $throttle = new LoginTentativa();
+        $segundosBloqueado = $throttle->segundosBloqueado($email);
+        if ($segundosBloqueado > 0) {
+            $minutos = (int) ceil($segundosBloqueado / 60);
+            Session::flash('error', "Muitas tentativas. Tente novamente em {$minutos} minuto(s).");
+            $this->get->redirectTo('login');
+            return;
+        }
+
         $usuario      = new Usuario();
         $dadosUsuario = $usuario->findBy('email', $email);
 
-        if ($dadosUsuario && $usuario->userExist(['email' => $email, 'password' => $password])) {
+        // Credenciais válidas E usuário ativo (um usuário desativado não pode entrar).
+        if (
+            $dadosUsuario
+            && !$this->usuarioInativo($dadosUsuario)
+            && $usuario->userExist(['email' => $email, 'password' => $password])
+        ) {
+            $throttle->registrarSucesso($email);
+
+            // Novo ID de sessão após autenticar (mitiga fixação de sessão).
+            Session::regenerate();
+
             // Gravar log de acesso
             $log = new LogAcesso();
             $log->save([
@@ -104,8 +125,26 @@ class LoginController extends Controller
             $this->get->redirectTo('home');
         }
 
+        // Falha de autenticação (ou usuário inativo): conta para o bloqueio.
+        $throttle->registrarFalha($email);
+
         Session::flash('error', 'E-mail ou senha inválidos!');
         $this->get->redirectTo('login');
+    }
+
+    /**
+     * Usuário desativado via soft delete ou status = 0 não pode autenticar.
+     * (deleted_at pode vir como a "data zero" do MySQL em registros ativos.)
+     */
+    private function usuarioInativo(object $dadosUsuario): bool
+    {
+        $deletedAt = $dadosUsuario->deleted_at ?? null;
+        $desativado = !empty($deletedAt)
+            && substr((string) $deletedAt, 0, 10) !== '0000-00-00';
+
+        $statusInativo = isset($dadosUsuario->status) && (int) $dadosUsuario->status === 0;
+
+        return $desativado || $statusInativo;
     }
 
     public function logout(): void

@@ -15,33 +15,46 @@ class RelatorioVendasPorPeriodoRepository
         $this->venda = new Venda();
     }
 
+    /**
+     * Fragmento opcional "AND vendas.id_usuario = ?" com o parâmetro já acumulado.
+     * Mantém os valores fora do SQL (prepared statements) para evitar injeção.
+     */
+    private function filtroPorUsuario($idUsuario, array &$params): string
+    {
+        if ($idUsuario) {
+            $params[] = (int) $idUsuario;
+            return 'AND vendas.id_usuario = ? ';
+        }
+        return '';
+    }
+
     public function totalVendidoPorMeioDePagamento(array $periodo, $idUsuario = false, $idEmpresa = false)
     {
-        $de = $periodo['de'];
-        $ate = $periodo['ate'];
-        $queryPorUsuario = $idUsuario ? "AND vendas.id_usuario = {$idUsuario}" : false;
+        $params = [(int) $idEmpresa, $periodo['de'], $periodo['ate']];
+        $filtroUsuario = $this->filtroPorUsuario($idUsuario, $params);
 
-        return $this->venda->query(
+        return $this->venda->prepare(
             "SELECT meios_pagamentos.id AS idMeioPagamento,
             meios_pagamentos.legenda, SUM(vendas.valor) AS totalVendas FROM vendas
             INNER JOIN meios_pagamentos ON vendas.id_meio_pagamento = meios_pagamentos.id
-            WHERE vendas.id_empresa = {$idEmpresa}
-            AND DATE(vendas.created_at) BETWEEN '{$de}' AND '{$ate}' {$queryPorUsuario}
+            WHERE vendas.id_empresa = ?
+            AND DATE(vendas.created_at) BETWEEN ? AND ? {$filtroUsuario}
             AND vendas.deleted_at IS NULL
-            GROUP BY vendas.id_meio_pagamento"
+            GROUP BY vendas.id_meio_pagamento",
+            $params
         );
     }
 
     public function totalDasVendas(array $periodo, $idUsuario = false, $idEmpresa = false)
     {
-        $de = $periodo['de'];
-        $ate = $periodo['ate'];
-        $queryPorUsuario = $idUsuario ? "AND vendas.id_usuario = {$idUsuario}" : false;
+        $params = [(int) $idEmpresa, $periodo['de'], $periodo['ate']];
+        $filtroUsuario = $this->filtroPorUsuario($idUsuario, $params);
 
-        $query = $this->venda->query(
-            "SELECT SUM(valor) AS totalVendas FROM vendas WHERE id_empresa = {$idEmpresa}
-            AND DATE(vendas.created_at) BETWEEN '{$de}' AND '{$ate}' {$queryPorUsuario}
-            AND vendas.deleted_at IS NULL"
+        $query = $this->venda->prepare(
+            "SELECT SUM(valor) AS totalVendas FROM vendas WHERE id_empresa = ?
+            AND DATE(vendas.created_at) BETWEEN ? AND ? {$filtroUsuario}
+            AND vendas.deleted_at IS NULL",
+            $params
         );
 
         return $query[0]->totalVendas;
@@ -64,11 +77,10 @@ class RelatorioVendasPorPeriodoRepository
 
     public function vendasPorPeriodo(array $periodo, $idUsuario = false, $idEmpresa = false)
     {
-        $de = $periodo['de'];
-        $ate = $periodo['ate'];
-        $queryPorUsuario = $idUsuario ? "AND vendas.id_usuario = {$idUsuario}" : false;
+        $params = [(int) $idEmpresa, $periodo['de'], $periodo['ate']];
+        $filtroUsuario = $this->filtroPorUsuario($idUsuario, $params);
 
-        return $this->venda->query(
+        return $this->venda->prepare(
             "SELECT produtos.imagem AS produtoImagem, produtos.nome AS produtoNome,
             vendas.id AS idVenda, vendas.valor, DATE_FORMAT(vendas.created_at, '%H:%i') AS hora,
             vendas.codigo_venda AS codigoVenda,
@@ -81,20 +93,20 @@ class RelatorioVendasPorPeriodoRepository
             INNER JOIN usuarios ON vendas.id_usuario = usuarios.id
             INNER JOIN meios_pagamentos ON vendas.id_meio_pagamento = meios_pagamentos.id
             LEFT JOIN produtos ON vendas.id_produto = produtos.id
-            WHERE vendas.id_empresa = {$idEmpresa}
-            AND DATE(vendas.created_at) BETWEEN '{$de}' AND '{$ate}' {$queryPorUsuario}
+            WHERE vendas.id_empresa = ?
+            AND DATE(vendas.created_at) BETWEEN ? AND ? {$filtroUsuario}
             AND vendas.deleted_at IS NULL
-            ORDER BY vendas.created_at DESC"
+            ORDER BY vendas.created_at DESC",
+            $params
         );
     }
 
     public function agrupamentoDeVendasPorPeriodo(array $periodo, $idUsuario = false, $idEmpresa = false)
     {
-        $de = $periodo['de'];
-        $ate = $periodo['ate'];
-        $queryPorUsuario = $idUsuario ? "AND vendas.id_usuario = {$idUsuario}" : false;
+        $params = [(int) $idEmpresa, $periodo['de'], $periodo['ate']];
+        $filtroUsuario = $this->filtroPorUsuario($idUsuario, $params);
 
-        return $this->venda->query(
+        return $this->venda->prepare(
             "SELECT COUNT(*) AS produtosNaVenda, SUM(vendas.valor) AS total,
             vendas.id AS idVenda, vendas.valor, DATE_FORMAT(vendas.created_at, '%H:%i') AS hora,
             vendas.codigo_venda AS codigoVenda,
@@ -104,18 +116,19 @@ class RelatorioVendasPorPeriodoRepository
             FROM vendas
             INNER JOIN usuarios ON vendas.id_usuario = usuarios.id
             INNER JOIN meios_pagamentos ON vendas.id_meio_pagamento = meios_pagamentos.id
-            WHERE vendas.id_empresa = {$idEmpresa}
-            AND DATE(vendas.created_at) BETWEEN '{$de}' AND '{$ate}' {$queryPorUsuario}
+            WHERE vendas.id_empresa = ?
+            AND DATE(vendas.created_at) BETWEEN ? AND ? {$filtroUsuario}
             AND vendas.deleted_at IS NULL
             GROUP BY vendas.codigo_venda
-            ORDER BY vendas.created_at DESC"
+            ORDER BY vendas.created_at DESC",
+            $params
         );
     }
 
     // ✅ CORRIGIDO — parâmetro obrigatório estava depois do opcional (fatal no PHP 8)
     public function itensDaVenda($idEmpresa, $codigoVenda = false)
     {
-        return $this->venda->query(
+        return $this->venda->prepare(
             "SELECT produtos.imagem AS produtoImagem, produtos.nome AS produtoNome,
             vendas.id AS idVenda, vendas.valor, DATE_FORMAT(vendas.created_at, '%H:%i') AS hora,
             vendas.codigo_venda AS codigoVenda,
@@ -128,24 +141,26 @@ class RelatorioVendasPorPeriodoRepository
             INNER JOIN usuarios ON vendas.id_usuario = usuarios.id
             INNER JOIN meios_pagamentos ON vendas.id_meio_pagamento = meios_pagamentos.id
             LEFT JOIN produtos ON vendas.id_produto = produtos.id
-            WHERE vendas.id_empresa = {$idEmpresa}
-            AND vendas.codigo_venda = '{$codigoVenda}'
+            WHERE vendas.id_empresa = ?
+            AND vendas.codigo_venda = ?
             AND vendas.deleted_at IS NULL
-            ORDER BY vendas.created_at DESC"
+            ORDER BY vendas.created_at DESC",
+            [(int) $idEmpresa, (string) $codigoVenda]
         );
     }
 
     public function detalhesDePagamentoItensDaVenda($idEmpresa, $codigoVenda)
     {
-        $resultado = $this->venda->query(
+        $resultado = $this->venda->prepare(
             "SELECT usuarios.nome AS nomeUsuario, codigo_venda,
             id_meio_pagamento, legenda as meioPagamento,
             SUM(valor) AS total, valor_recebido,
             valor_recebido - SUM(valor) AS troco FROM vendas
             INNER JOIN meios_pagamentos ON vendas.id_meio_pagamento = meios_pagamentos.id
             INNER JOIN usuarios ON vendas.id_usuario = usuarios.id
-            WHERE vendas.id_empresa = {$idEmpresa}
-            AND codigo_venda = '{$codigoVenda}'"
+            WHERE vendas.id_empresa = ?
+            AND codigo_venda = ?",
+            [(int) $idEmpresa, (string) $codigoVenda]
         );
 
         return $resultado[0] ?? (object) [
@@ -179,13 +194,14 @@ class RelatorioVendasPorPeriodoRepository
 
     public function periodoDisponivelParaConsulta($idEmpresa)
     {
-        $query = $this->venda->queryGetOne(
+        $query = $this->venda->prepareGetOne(
             "SELECT DATE_FORMAT(created_at, '%d/%m/%Y') AS primeiraVenda,
             (SELECT DATE_FORMAT(created_at, '%d/%m/%Y') FROM vendas WHERE
-            id_empresa = {$idEmpresa}
+            id_empresa = ?
             AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1) AS ultimaVenda
-            FROM vendas WHERE id_empresa = {$idEmpresa}
-            AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1"
+            FROM vendas WHERE id_empresa = ?
+            AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1",
+            [(int) $idEmpresa, (int) $idEmpresa]
         );
 
         if (!isset($query->primeiraVenda) || !isset($query->ultimaVenda)) {
