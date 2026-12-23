@@ -13,177 +13,33 @@ use System\HtmlComponents\Modal\Modal;
 window.PDV_ID_MEIO_CREDIARIO = <?php echo (int) ($idMeioCrediario ?? 0); ?>;
 window.PDV_PRE_VENDA_IMPORTADA = <?php echo json_encode($preVendaImportada, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG); ?>;</script>
 <style type="text/css">
-    .imagem-perfil {
-        width: 30px;
-        height: 30px;
-        object-fit: cover;
-        object-position: center;
-        border-radius: 50%;
-    }
-    @media only screen and (min-width: 600px) {
-        #salvar-venda {
-            margin-top: 25px;
-        }
-    }
-    @media only screen and (max-width: 600px) {
-        .card-produtos {
-            width:50%;
-            padding-bottom:10px!important;
-        }
-        .div-realizar-pagamento {
-            background:white!important;
-            box-shadow:none;
-            padding-right:0;
-        }
-        .div-card-body-realizar-pagamento {
-            background:white;
-            border-radius:none!important;
-            box-shadow:none!important;
-            border:none!important;
-        }
-    }
-    .card-two {
-        margin-top: 10px;
-        border-radius: 3px;
-        box-shadow: none;
-        border: 1px solid #dddddd;
-        padding-left: 3px;
-        padding-right: 3px;
-    }
-    .tabela-ajustada tr td {
-        padding-top: 2px !important;
-        padding-bottom: 2px !important;
-        font-size: 12px;
-    }
-    .tabela-ajustada th {
-        font-size: 13px !important;
-    }
-    .card-produtos {
-        margin-top: 10px;
-        border-left: 1px solid #dddddd;
-        padding: 0;
-        float: left;
-    }
-    .card-produtos img:hover {
-        cursor: pointer;
-        border: 2px solid #7fe3ca;
-        filter: brightness(95%);
-    }
-    .card-produtos img:active {
-        cursor: pointer;
-        border: 1px solid #7fe3ca;
-        box-shadow: silver 1px 1px 3px;
-    }
-    .card-produtos img, .icone-produtos {
-        width: 80px;
-        height: 80px;
-        object-fit: cover;
-        object-position: center;
-        margin: 0 auto;
-        display: block;
-        border-radius: 50%;
-        border: 1px solid gray;
-        padding: 3px;
-        background: white;
-    }
-    .icone-produtos {
-        padding-top:15px;
-        padding-left:8px;
-    }
-    .icone-produtos:hover {
-        cursor: pointer;
-        border: 2px solid #7fe3ca;
-        filter: brightness(95%);
-    }
-    .produto-titulo {
-        font-size: 11px !important;
-        text-align: center;
-        display: block;
-        margin-top: 3px;
-    }
-    .produto-valor {
-        font-size: 13px !important;
-        text-align: center;
-        font-weight: bold;
-    }
-    .div-inter-produtos {
-        background: #f4f3ef;
-    }
-    .img-produto-seleionado {
-        width: 30px;
-        height: 30px;
-        object-fit: cover;
-        object-position: center;
-        border-radius: 50%;
-        border: 1px solid #dee2e6;
-    }
-    .campo-quantidade {
-        border: 1px solid #dee2e6;
-        width: 50px;
-        text-align: center;
-    }
-    .div-inter-produtos {
-        overflow-y: scroll;
-        height: 160px;
-        padding-bottom: 10px;
-    }
-    .div-inter-produtos::-webkit-scrollbar-track {
-        background-color: white;
-    }
-    .div-inter-produtos::-webkit-scrollbar {
-        width: 5px;
-        background: #252422;
-    }
-    .div-inter-produtos::-webkit-scrollbar-thumb {
-        background: #252422;
-    }
-    .div-inter-produtos::-webkit-input-placeholder {
-        color: #8198ac;
-    }
-    .div-inter-produtos {
-        height: 300px !important;
-    }
-    #data-compensacao {
-        transition: opacity 1s ease-out;
-        opacity: 0;
-        height: 0;
-        overflow: hidden;
-    }
-    #data-compensacao.visivel {
-        opacity: 1;
-        height: auto;
-    }
-    .div-realizar-pagamento {
-        background:transparent;
-        box-shadow:none;
-        padding-right:0;
-    }
-    .div-card-body-realizar-pagamento {
-        background:white;
-        border-radius:10px;
-        box-shadow:#deddd9 1px 2px 10px;
-    }
+    #data-compensacao { transition: opacity .3s ease-out; opacity: 0; height: 0; overflow: hidden; }
+    #data-compensacao.visivel { opacity: 1; height: auto; }
+    .campo-quantidade { border: 1px solid var(--pdv-border-strong); border-radius: 6px; width: 64px; text-align: center; height: 32px; }
+    .img-produto-seleionado { width: 30px; height: 30px; object-fit: cover; border-radius: 8px; border: 1px solid var(--pdv-border); }
+    .pdv-resumo-linha { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--pdv-text-2); }
+    @media (min-width: 992px) { .pdv-coluna-pagamento { position: sticky; top: 84px; align-self: flex-start; } }
 </style>
 
 <!--Caixa de pesquisa-->
 <div class="row">
     <div class="card col-lg-12 content-div">
         <div class="card-body">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div class="pdv-page-head">
                 <div>
-                    <h5 class="card-title" style="margin-bottom:6px;">
-                        <i class="<?php echo ConfigPdv::iconeTipo(ConfigPdv::TIPO_DIFERENCIAL); ?>"></i>
+                    <h5 class="card-title">
+                        <i class="<?php echo ConfigPdv::iconeTipo(ConfigPdv::TIPO_DIFERENCIAL); ?>" aria-hidden="true"></i>
                         <?php echo ConfigPdv::nomeTipo(ConfigPdv::TIPO_DIFERENCIAL); ?>
                     </h5>
-                    <small style="opacity:.75;">
+                    <small>
                         <?php echo ConfigPdv::descricaoTipo(ConfigPdv::TIPO_DIFERENCIAL); ?>
+                        · Atalhos: <kbd>F2</kbd> código de barras, <kbd>F4</kbd> pagamento, <kbd>F6</kbd> pré-venda
                     </small>
                 </div>
-                <div style="display:flex;gap:8px;align-items:center">
-                    <button type="button" class="btn btn-outline-primary btn-sm" id="botao-importar-pre-venda-diferencial" onclick="abrirModalPreVendaDiferencial()">
-                        <i class="fas fa-file-import"></i> Importar pré-venda <small>(F6)</small>
+                <div class="pdv-page-actions">
+                    <button type="button" class="btn btn-outline-primary" id="botao-importar-pre-venda-diferencial" onclick="abrirModalPreVendaDiferencial()">
+                        <i class="fas fa-file-import" aria-hidden="true"></i> Importar pré-venda <kbd>F6</kbd>
                     </button>
-                    <span class="badge badge-primary" style="padding:8px 12px;font-size:12px;">Catalogo e carrinho</span>
                 </div>
             </div>
         </div>
@@ -213,12 +69,14 @@ window.PDV_PRE_VENDA_IMPORTADA = <?php echo json_encode($preVendaImportada, JSON
         <div class="card-body">
             <div class="row">
                 <div class="col-md-6">
-                    <input type="text" class="form-control" placeholder="Pesquise por nome..."
+                    <label for="busca-nome-diferencial"><i class="fas fa-search" aria-hidden="true"></i> Buscar por nome</label>
+                    <input type="search" class="form-control" id="busca-nome-diferencial" placeholder="Digite o nome do produto" autocomplete="off"
                     onkeyup="pesquisarProdutoPorNome($(this).val())">
                 </div>
                 <div class="col-md-6">
+                    <label for="leitor-codigo-diferencial"><i class="fas fa-barcode" aria-hidden="true"></i> Código de barras <kbd>F2</kbd></label>
                     <input type="text" class="form-control" id="leitor-codigo-diferencial" autocomplete="off" autofocus
-                    placeholder="Bipe o código e Enter (2,5*código para quantidade) · F2"
+                    placeholder="Bipe e Enter · 2,5*código para quantidade"
                     onkeyup="if (event.key !== 'Enter') pesquisarProdutoPorCodigoDeBarras($(this).val())">
                 </div>
             </div>
@@ -235,10 +93,11 @@ window.PDV_PRE_VENDA_IMPORTADA = <?php echo json_encode($preVendaImportada, JSON
         </div>
     </div>
 
-    <div class="card col-lg-4 content-div div-realizar-pagamento">
+    <div class="card col-lg-4 content-div div-realizar-pagamento pdv-coluna-pagamento">
         <div class="card-body div-card-body-realizar-pagamento">
 
-            <div style="display:flex;justify-content:space-between;font-size:13px">
+            <h5 class="card-title"><i class="fas fa-receipt" aria-hidden="true"></i> Pagamento</h5>
+            <div class="pdv-resumo-linha">
                 <span>Subtotal</span><span id="subtotal-diferencial">R$ 0,00</span>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0">
@@ -247,9 +106,9 @@ window.PDV_PRE_VENDA_IMPORTADA = <?php echo json_encode($preVendaImportada, JSON
                        placeholder="0,00" style="max-width:120px;text-align:right" onchange="aplicarDescontoDiferencial()">
             </div>
             <div style="text-align:right;margin-top:-4px"><small id="desconto-maximo-diferencial" style="opacity:.7"></small></div>
-            <span>Total</span> <br>
-            <input type="text" class="form-control" id="b-mostra-valor-total" readonly placeholder="R$ 00,00"
-                   style="font-size:22px;font-weight:bold">
+            <label for="b-mostra-valor-total" style="margin-top:6px">Total a pagar</label>
+            <input type="text" class="form-control" id="b-mostra-valor-total" readonly placeholder="R$ 0,00"
+                   style="font-size:24px" aria-live="polite">
             <hr>
             <div class="form-group">
                 <label for="id_cliente_diferencial">Cliente / produtor <small style="opacity:.7">(opcional)</small></label>
@@ -323,12 +182,12 @@ window.PDV_PRE_VENDA_IMPORTADA = <?php echo json_encode($preVendaImportada, JSON
             </div>
 
             <div class="form-group" id="data-compensacao">
-                <label for="id_meio_pagamento">Data de compensacao</label>
+                <label for="data_compensacao_boleto">Data de compensação</label>
                 <input type="date" class="form-control" id="data_compensacao_boleto" name="data_compensacao_boleto">
             </div>
 
-            <button class="btn btn-sm btn-success btn-block" id="button-confirmar-venda" onclick="saveVendasViaSession('<?php echo TOKEN; ?>')">
-                <i class="fas fa-save"></i> Confirmar
+            <button type="button" class="btn btn-lg btn-success btn-block" id="button-confirmar-venda" onclick="saveVendasViaSession('<?php echo TOKEN; ?>')">
+                <i class="fas fa-check-circle" aria-hidden="true"></i> Finalizar venda
             </button>
 
         </div>
