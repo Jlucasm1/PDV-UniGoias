@@ -35,6 +35,16 @@ class Native
                     PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci",
                 ]
             );
+
+            // Fuso de Brasília (UTC-03:00, sem horário de verão desde 2019).
+            // Garante que NOW()/CURRENT_TIMESTAMP do MySQL fiquem alinhados ao
+            // horário gerado pelo PHP, inclusive em hospedagem compartilhada
+            // (ex.: Hostgator) onde não é possível ajustar o mysqld.
+            try {
+                self::$pdo->exec("SET time_zone = '-03:00'");
+            } catch (PDOException $e) {
+                // Offset numérico sempre é aceito; ignora falha por segurança.
+            }
         } catch (PDOException $e) {
             self::handleConnectionError($e);
         }
