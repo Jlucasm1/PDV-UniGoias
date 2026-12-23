@@ -8,12 +8,12 @@
                     <option value="selecione">Selecione</option>
                     <?php foreach ($meiosPagamentos as $meiosPagamento): ?>
                         <?php if (($pedidoData->id_meio_pagamento ?? null) == $meiosPagamento->id): ?>
-                            <option value="<?php echo $meiosPagamento->id; ?>" selected="selected">
-                                <?php echo $meiosPagamento->legenda; ?>
+                            <option value="<?php echo (int) $meiosPagamento->id; ?>" selected="selected">
+                                <?php echo e($meiosPagamento->legenda); ?>
                             </option>
                         <?php else: ?>
-                            <option value="<?php echo $meiosPagamento->id; ?>">
-                                <?php echo $meiosPagamento->legenda; ?>
+                            <option value="<?php echo (int) $meiosPagamento->id; ?>">
+                                <?php echo e($meiosPagamento->legenda); ?>
                             </option>
                         <?php endif; ?>
                     <?php endforeach; ?>
@@ -31,8 +31,8 @@
                     id="data_compensacao"
                     name="data_compensacao"
                     placeholder="Data de compensação"
-                    value="<?php if (isset($pedidoData->id) && ($pedidoData->data_compensacao ?? null) != null): ?><?php echo $pedidoData->data_compensacao; ?><?php endif; ?>"
-                    <?php if (isset($pedidoData->id) && ($pedidoData->id_meio_pagamento ?? null) !== 4 && ($pedidoData->data_compensacao ?? null) === null) { echo 'disabled'; } ?>
+                    value="<?php if (isset($pedidoData->id) && ($pedidoData->data_compensacao ?? null) != null): ?><?php echo e($pedidoData->data_compensacao); ?><?php endif; ?>"
+                    <?php if ((int) ($pedidoData->id_meio_pagamento ?? 0) !== 4) { echo 'disabled'; } ?>
                 />
             </div>
         </div>
@@ -45,7 +45,7 @@
                 <input type="text" class="form-control campo-moeda" name="valor_desconto" id="valor_desconto"
                     placeholder="Desconto..."
                     value="<?php if (isset($pedidoData->id) && ($pedidoData->valor_desconto ?? null) != null): ?><?php echo real($pedidoData->valor_desconto); ?><?php endif; ?>"
-                    onchange="somaTotalComDescontoSomenteParaMostrarNaView($(this))">
+                    onchange="atualizarTotalNaTela()">
             </div>
         </div>
 
@@ -54,7 +54,8 @@
                 <label for="valor_frete">R$ Frete</label>
                 <input type="text" class="form-control campo-moeda" name="valor_frete" id="valor_frete"
                        placeholder="Frete..."
-                       value="<?php if (isset($pedidoData->id) && ($pedidoData->valor_frete ?? null) != null): ?><?php echo real($pedidoData->valor_frete); ?><?php endif; ?>">
+                       value="<?php if (isset($pedidoData->id) && ($pedidoData->valor_frete ?? null) != null): ?><?php echo real($pedidoData->valor_frete); ?><?php endif; ?>"
+                       onchange="atualizarTotalNaTela()">
             </div>
         </div>
 
@@ -62,8 +63,7 @@
             <div class="form-group">
                 <label for="previsao_entrega">Previsão de entrega</label>
                 <input type="date" class="form-control" name="previsao_entrega" id="previsao_entrega"
-                       value="<?php if (isset($pedidoData->id) && ($pedidoData->previsao_entrega ?? null) != null): ?><?php echo $pedidoData->previsao_entrega; ?><?php endif; ?>"
-                       onchange="somaTotalComFreteSomenteParaMostrarNaView($(this))">
+                       value="<?php if (isset($pedidoData->id) && ($pedidoData->previsao_entrega ?? null) != null): ?><?php echo e($pedidoData->previsao_entrega); ?><?php endif; ?>">
             </div>
         </div>
     </div>
