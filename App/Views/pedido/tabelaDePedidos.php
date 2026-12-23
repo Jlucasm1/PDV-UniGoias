@@ -37,20 +37,20 @@
         <tbody>
         <?php foreach ($pedidos as $pedido): ?>
             <tr>
-                <td class="hidden-when-mobile"><?php echo $pedido->idPedido; ?></td>
-                <td><?php echo $pedido->nomeCliente; ?></td>
+                <td class="hidden-when-mobile"><?php echo (int) $pedido->idPedido; ?></td>
+                <td><?php echo e($pedido->nomeCliente); ?></td>
                 <td>R$ <?php echo real($pedido->totalGeral); ?></td>
                 <td>
                     <select name="id_situacao_pedido" id="id_situacao_pedido"
-                            onchange="alterarSituacaoPedido(<?php echo $pedido->idPedido; ?>, $(this).val())">
+                            onchange="alterarSituacaoPedido(<?php echo (int) $pedido->idPedido; ?>, $(this).val())">
                         <?php foreach ($situacoesPedidos as $situacaoPedido): ?>
                             <?php if ($situacaoPedido->id == $pedido->id_situacao_pedido): ?>
-                                <option value="<?php echo $situacaoPedido->id; ?>" selected="selected">
-                                    <?php echo $situacaoPedido->legenda; ?>
+                                <option value="<?php echo (int) $situacaoPedido->id; ?>" selected="selected">
+                                    <?php echo e($situacaoPedido->descricao); ?>
                                 </option>
                             <?php else: ?>
-                                <option value="<?php echo $situacaoPedido->id; ?>">
-                                    <?php echo $situacaoPedido->legenda; ?>
+                                <option value="<?php echo (int) $situacaoPedido->id; ?>">
+                                    <?php echo e($situacaoPedido->descricao); ?>
                                 </option>
                             <?php endif; ?>
                         <?php endforeach; ?>
@@ -60,7 +60,7 @@
                     echo ($pedido->previsaoEntrega == 'Não informado') ? '<small>' . $pedido->previsaoEntrega . '</small>' : $pedido->previsaoEntrega; ?>
                 </td>
                 <td class="hidden-when-mobile"><?php
-                    echo $pedido->forma_pagamento; ?>
+                    echo e($pedido->forma_pagamento ?? '-'); ?>
                 </td>
                 <td class="hidden-when-mobile"><?php
                     echo $pedido->data_compensacao; ?>
@@ -75,7 +75,7 @@
                              style="position: absolute; transform: translate3d(0px, 23px, 0px); top: 0px; left: 0px; will-change: transform;">
 
                             <button class="dropdown-item" href="#"
-                                    onclick="modalFormularioPedido('<?php echo $rota; ?>', <?php echo $pedido->idPedido; ?>)">
+                                    onclick="modalFormularioPedido('<?php echo $rota; ?>', <?php echo (int) $pedido->idPedido; ?>)">
                                 <i class="fas fa-edit"></i> Editar
                             </button>
 

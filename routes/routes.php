@@ -146,7 +146,7 @@ $route->post('pedido/tabelaDepedidosChamadosViaAjax',    'PedidoController@tabel
 $route->post('pedido/adicionarClienteEendereco',         'PedidoController@adicionarClienteEendereco');
 $route->post('pedido/alterarClienteEndereco',            'PedidoController@alterarClienteEndereco');
 $route->post('pedido/adicionarProduto',                  'PedidoController@adicionarProduto');
-$route->get('pedido/excluirProdutoPedido/{idProdutoPedido}', 'PedidoController@excluirProdutoPedido');
+$route->post('pedido/excluirProdutoPedido',               'PedidoController@excluirProdutoPedido');
 $route->post('pedido/alterarQuantidadeProdutoPedido',    'PedidoController@alterarQuantidadeProdutoPedido');
 $route->get('pedido/produtosPorIdPedido/{idPedido}',     'PedidoController@produtosPorIdPedido');
 $route->post('pedido/finalizarPedido',                   'PedidoController@finalizarPedido');

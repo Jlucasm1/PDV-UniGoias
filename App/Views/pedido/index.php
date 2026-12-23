@@ -51,8 +51,8 @@
                         <select name="situacao_pedido" id="situacao_pedido" class="form-control">
                             <option value="">Todas as situações</option>
                             <?php foreach ($situacoesPedidos as $situacaoPedido): ?>
-                                <option value="<?php echo $situacaoPedido->id; ?>">
-                                    <?php echo $situacaoPedido->legenda; ?>
+                                <option value="<?php echo (int) $situacaoPedido->id; ?>">
+                                    <?php echo e($situacaoPedido->descricao); ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -65,8 +65,8 @@
                         <select class="form-control" name="id_cliente" id="id_cliente_filtro">
                             <option value="todos">Todos</option>
                             <?php foreach ($clientes as $cliente) : ?>
-                                <option value="<?php echo $cliente->id; ?>">
-                                    <?php echo $cliente->nome; ?>
+                                <option value="<?php echo (int) $cliente->id; ?>">
+                                    <?php echo e($cliente->nome); ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -140,6 +140,9 @@
             var retorno = JSON.parse(resultado);
             if (retorno.status == true) {
                 setTimeout(modalValidacaoClose, 800);
+            } else {
+                modalValidacao('Ops', retorno.message || 'Não foi possível alterar a situação.');
+                pedidos();
             }
         })
 

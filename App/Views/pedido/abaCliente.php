@@ -4,7 +4,7 @@
         <div class="row">
 
             <?php if (isset($pedido->id)) : ?>
-                <input type="hidden" name="id" value="<?php echo $pedido->id; ?>">
+                <input type="hidden" name="id" value="<?php echo (int) $pedido->id; ?>">
             <?php endif; ?>
 
             <div class="col-md-4 destaque1">
@@ -15,12 +15,12 @@
                         <option value="selecione">Selecione</option>
                         <?php foreach ($clientes as $cliente): ?>
                             <?php if ($cliente->id == ($pedidoData->id_cliente ?? null)): ?>
-                                <option value="<?php echo $cliente->id; ?>" selected="selected">
-                                    <?php echo $cliente->nome; ?>
+                                <option value="<?php echo (int) $cliente->id; ?>" selected="selected">
+                                    <?php echo e($cliente->nome); ?>
                                 </option>
                             <?php else: ?>
-                                <option value="<?php echo $cliente->id; ?>">
-                                    <?php echo $cliente->nome; ?>
+                                <option value="<?php echo (int) $cliente->id; ?>">
+                                    <?php echo e($cliente->nome); ?>
                                 </option>
                             <?php endif; ?>
                         <?php endforeach; ?>
@@ -36,13 +36,13 @@
                             <option value="selecione">Selecione</option>
                             <?php if ($idPedido): ?>
                                 <?php foreach ($clienteEnderecos as $endereco): ?>
-                                    <?php if (($pedidoData->id_cliente_endereco ?? null) == $endereco->id): ?>
-                                        <option value="<?php echo $endereco->id; ?>" selected="selected">
-                                            <?php echo $endereco->endereco; ?>
+                                    <?php if (($pedidoData->id_endereco ?? null) == $endereco->id): ?>
+                                        <option value="<?php echo (int) $endereco->id; ?>" selected="selected">
+                                            <?php echo e($endereco->endereco); ?>
                                         </option>
                                     <?php else: ?>
-                                        <option value="<?php echo $endereco->id; ?>">
-                                            <?php echo $endereco->endereco; ?>
+                                        <option value="<?php echo (int) $endereco->id; ?>">
+                                            <?php echo e($endereco->endereco); ?>
                                         </option>
                                     <?php endif; ?>
                                 <?php endforeach; ?>

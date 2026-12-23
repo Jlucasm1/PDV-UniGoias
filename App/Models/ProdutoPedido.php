@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Schema\FrenteCaixaSchema;
 use System\Model\Model;
 
 class ProdutoPedido extends Model
@@ -9,73 +10,61 @@ class ProdutoPedido extends Model
     protected string $table = 'produtos_pedidos';
     protected bool $timestamps = true;
 
+    private const CAMPOS = 'pd.id AS idProdutoPedido, p.id AS idProduto, p.nome AS produto, pd.preco, p.imagem,
+        pd.quantidade, p.unidade, pd.quantidade * pd.preco AS total, pd.id_pedido';
+
     public function __construct()
     {
         parent::__construct();
+        FrenteCaixaSchema::garantir();
     }
 
-    public function produtos($idEmpresa = false)
+    public function produtosPorIdPedido(int $idPedido): array
     {
-        return $this->query(
-            "SELECT * FROM produtos WHERE id_empresa = {$idEmpresa}"
+        return $this->prepare(
+            'SELECT ' . self::CAMPOS . '
+            FROM produtos_pedidos AS pd
+            INNER JOIN produtos AS p ON pd.id_produto = p.id
+            WHERE pd.id_pedido = :pedido
+            ORDER BY pd.id',
+            ['pedido' => $idPedido]
         );
     }
 
-    public function produtosPorIdPedido($idPedido = false)
+    /** Item do pedido, se o pedido for da empresa. */
+    public function itemDaEmpresa(int $idProdutoPedido, int $idEmpresa): ?object
     {
-        return (object)$this->query(
-            "SELECT pd.id AS idProdutoPedido, p.id AS idProduto, p.nome AS produto, p.preco, p.imagem,
-      pd.quantidade, pd.subtotal AS total, pd.id_pedido
-      FROM produtos_pedidos AS pd
-      INNER JOIN produtos AS p ON pd.id_produto = p.id
-      WHERE pd.id_pedido = {$idPedido}"
+        return $this->prepareGetOne(
+            'SELECT pd.* FROM produtos_pedidos AS pd
+            INNER JOIN pedidos ON pedidos.id = pd.id_pedido
+            WHERE pd.id = :item AND pedidos.id_empresa = :empresa AND pedidos.deleted_at IS NULL',
+            ['item' => $idProdutoPedido, 'empresa' => $idEmpresa]
         );
     }
 
-    # Retorna dados do produto e produto pedido
-    public function produtoPorIdProdutoPedido($idProdutoPedido = false)
+    public function itemDoProduto(int $idPedido, int $idProduto): ?object
     {
-        return (object)$this->query(
-            "SELECT pd.id AS idProdutoPedido, p.id AS idProduto, p.nome AS produto, p.preco, p.imagem,
-      pd.quantidade, pd.subtotal AS total, pd.id_pedido
-      FROM produtos_pedidos AS pd
-      INNER JOIN produtos AS p ON pd.id_produto = p.id
-      WHERE pd.id = {$idProdutoPedido}"
+        return $this->prepareGetOne(
+            'SELECT * FROM produtos_pedidos WHERE id_pedido = :pedido AND id_produto = :produto',
+            ['pedido' => $idPedido, 'produto' => $idProduto]
         );
     }
 
-    public function excluirProdutoPedido($idProdutoPedido)
+    public function quantidadeDeItens(int $idPedido): int
     {
-        return $this->query("DELETE FROM produtos_pedidos WHERE id = {$idProdutoPedido}", false);
+        $linha = $this->prepareGetOne('SELECT COUNT(*) AS qtd FROM produtos_pedidos WHERE id_pedido = :pedido', ['pedido' => $idPedido]);
+        return (int) ($linha->qtd ?? 0);
     }
 
-    public function alterarQuantidadeProdutoPedido($idProdutoPedido, $quantidade)
+    /** Produtos + frete - desconto. */
+    public function valorTotalDoPedido(int $idPedido): float
     {
-        $produtoPedido = $this->find($idProdutoPedido);
-
-        $dado['quantidade'] = $quantidade;
-        $dado['subtotal'] = $quantidade * $produtoPedido->preco;
-
-        return $this->update($dado, $idProdutoPedido);
-    }
-
-    public function seNaoExisteProdutoNoPedido($idProduto, $idPedido)
-    {
-        $query = $this->query("SELECT * FROM produtos_pedidos WHERE id_produto = {$idProduto} AND id_pedido = {$idPedido}");
-        if (count($query) < 1) {
-            return true;
-        }
-
-        return false;
-    }
-
-    public function valorTotalDoPedido($idPedido)
-    {
-        return $this->queryGetOne(
-            "SELECT SUM(produtos_pedidos.subtotal) + pedidos.valor_frete - pedidos.valor_desconto AS total
-      FROM pedidos INNER JOIN produtos_pedidos
-      ON pedidos.id = produtos_pedidos.id_pedido
-      WHERE produtos_pedidos.id_pedido = {$idPedido}"
+        $linha = $this->prepareGetOne(
+            'SELECT COALESCE((SELECT SUM(quantidade * preco) FROM produtos_pedidos WHERE id_pedido = :pedido), 0)
+                + valor_frete - valor_desconto AS total
+            FROM pedidos WHERE id = :pedido2',
+            ['pedido' => $idPedido, 'pedido2' => $idPedido]
         );
+        return (float) ($linha->total ?? 0);
     }
 }

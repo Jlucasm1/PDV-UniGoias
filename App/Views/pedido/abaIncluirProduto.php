@@ -7,8 +7,8 @@
                 <select class="form-control" name="id_produto" id="id_produto">
                     <option value="selecione">Selecione</option>
                     <?php foreach ($produtos as $produto): ?>
-                        <option value="<?php echo $produto->id; ?>">
-                            <?php echo $produto->nome; ?>
+                        <option value="<?php echo (int) $produto->id; ?>">
+                            <?php echo e($produto->nome); ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -18,7 +18,7 @@
         <div class="col-md-4 destaque1">
             <div class="form-group">
                 <label for="quantidade">Quantidade *</label>
-                <input type="text" class="form-control" name="quantidade" id="quantidade" value="1">
+                <input type="text" class="form-control" name="quantidade" id="quantidade" value="1" inputmode="decimal">
             </div>
         </div>
 

@@ -244,10 +244,30 @@
         }
     }
 
-    var idPedido = false;
-    <?php if ($idPedido):?>
-    idPedido = <?php echo $idPedido;?>
-    <?php endif;?>
+    var idPedido = <?php echo $idPedido ? (int) $idPedido : 'false'; ?>;
+
+    function escHtml(texto) {
+        return String(texto === null || texto === undefined ? '' : texto).replace(/[&<>"']/g, function (c) {
+            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+        });
+    }
+
+    function lerJson(resultado) {
+        try {
+            return typeof resultado === 'string' ? JSON.parse(resultado) : resultado;
+        } catch (e) {
+            return {status: false, message: 'Resposta inválida do servidor.'};
+        }
+    }
+
+    function numeroBr(valor) {
+        var texto = String(valor || '').replace('R$', '').trim();
+        if (texto.indexOf(',') !== -1) {
+            texto = texto.replace(/\./g, '').replace(',', '.');
+        }
+        var n = parseFloat(texto);
+        return isNaN(n) ? 0 : n;
+    }
 
     if (!idPedido) {
         $("#button-aba-2").addClass('abaDesativada');
@@ -261,7 +281,7 @@
         $('#id_cliente_endereco').html("<option>Carregando...</option>");
 
         $.get(rota, function (data, status) {
-            var enderecos = JSON.parse(data);
+            var enderecos = lerJson(data);
             var options = false;
 
             if (enderecos.length != 0) {
@@ -271,9 +291,9 @@
 
                 $.each(enderecos, function (index, value) {
                     if (idClienteEnderecoPedido && idClienteEnderecoPedido == value.id) {
-                        options += "<option value='" + value.id + "' selected='selected'>" + value.endereco + "</option>";
+                        options += "<option value='" + parseInt(value.id, 10) + "' selected='selected'>" + escHtml(value.endereco) + "</option>";
                     } else {
-                        options += "<option value='" + value.id + "'>" + value.endereco + "</option>";
+                        options += "<option value='" + parseInt(value.id, 10) + "'>" + escHtml(value.endereco) + "</option>";
                     }
                 });
 
@@ -332,7 +352,7 @@
             'id_pedido': idPedido
 
         }, function (resultado) {
-            var retorno = JSON.parse(resultado);
+            var retorno = lerJson(resultado);
             if (retorno.status == true) {
                 abas('aba2');
                 $(".button-aba-2").addClass('botaoAbaAtual');
@@ -369,7 +389,7 @@
             return false;
         }
 
-        if (quantidade.val() <= 0 || quantidade.val() == '') {
+        if (numeroBr(quantidade.val()) <= 0) {
             modalValidacao('Validação', 'Insira a quantidade do Produto!');
             return false;
         }
@@ -382,46 +402,59 @@
             'id_produto': idProduto,
             'quantidade': quantidade
         }, function (resultado) {
-            var retorno = JSON.parse(resultado);
-            var produto = retorno.produto[0];
-            montaTabelaDeProdutos(produto);
-
+            var retorno = lerJson(resultado);
             if (retorno.status) {
-                obterValorTotalDopedido(idPedido);
+                carregaProdutosPedidos(idPedido);
                 pedidos();
                 setTimeout(modalValidacaoClose, 600);
+            } else {
+                modalValidacao('Ops', retorno.message || 'Não foi possível incluir o produto.');
             }
-        })
+        }).fail(function (xhr) {
+            modalValidacao('Ops', 'Falha ao incluir o produto. HTTP ' + xhr.status);
+        });
 
         return false;
     }
 
     function montaTabelaDeProdutos(produto) {
+        var idItem = parseInt(produto.idProdutoPedido, 10);
+        var idProduto = parseInt(produto.idProduto, 10);
+        var quantidade = parseFloat(produto.quantidade);
+        var imagem = produto.imagem
+            ? '<img class="img-produto-seleionado" src="' + escHtml(getDomain() + '/' + produto.imagem) + '">'
+            : '<i class="fas fa-box" style="opacity:.5"></i>';
         var t = "";
-        t += "<tr id='id-tr-" + produto.idProduto + "' data-produto-id=" + produto.idProduto + ">";
-        t += "<td>" + '<img class="img-produto-seleionado" src="' + getDomain() + '/' + produto.imagem + '">' + "</td>";
-        t += "<td>" + produto.produto + "</td>";
-        t += "<td>" + '<input type="number" class="campo-quantidade" value="' + produto.quantidade + '" id="campo-quantidade' + produto.idProdutoPedido + '" onchange="alterarAquantidadeDeUmProduto(' + produto.idProdutoPedido + ', $(this))">' + "</td>";
-        t += "<td class='total-cada-produto' data-valor-produto=" + produto.total + " data-produto-id=" + produto.idProduto + ">" + real(produto.total) + "</td>";
-        t += "<td>" + '<a class="btn-sm btn-link" onclick="excluirProdutoPedido(' + produto.idProdutoPedido + ', $(this))"><i class="fas fa-times" style="color:#cc0000;font-size:18px"></i></a>' + "</td>";
+        t += "<tr id='id-tr-" + idProduto + "' data-produto-id='" + idProduto + "'>";
+        t += "<td>" + imagem + "</td>";
+        t += "<td>" + escHtml(produto.produto) + (produto.unidade ? ' <small>(' + escHtml(produto.unidade) + ')</small>' : '') + "</td>";
+        t += "<td>" + '<input type="number" step="any" min="0" class="campo-quantidade" value="' + quantidade + '" id="campo-quantidade' + idItem + '" onchange="alterarAquantidadeDeUmProduto(' + idItem + ', $(this))">' + "</td>";
+        t += "<td class='total-cada-produto' data-valor-produto='" + parseFloat(produto.total) + "' data-produto-id='" + idProduto + "'>" + real(produto.total) + "</td>";
+        t += "<td>" + '<a class="btn-sm btn-link" onclick="excluirProdutoPedido(' + idItem + ', $(this))"><i class="fas fa-times" style="color:#cc0000;font-size:18px"></i></a>' + "</td>";
         t += "</tr>";
         $(".tabela-de-produto tbody").append(t);
     }
 
     function excluirProdutoPedido(idProdutoPedido, elemento) {
-        var rota = getDomain() + "/pedido/excluirProdutoPedido/" + idProdutoPedido;
+        var rota = getDomain() + "/pedido/excluirProdutoPedido";
 
         modalValidacao('Validação', 'Aguarde...');
-        $.get(rota, function (resultado) {
-            var retorno = JSON.parse(resultado);
+        $.post(rota, {
+            '_token': '<?php echo TOKEN; ?>',
+            'idProdutoPedido': idProdutoPedido
+        }, function (resultado) {
+            var retorno = lerJson(resultado);
             if (retorno.status == true) {
                 elemento.parent().parent().fadeOut(400, function () {
                     $(this).remove();
+                    atualizarTotalNaTela();
                 })
 
                 obterValorTotalDopedido(idPedido);
                 pedidos();
                 setTimeout(modalValidacaoClose, 600);
+            } else {
+                modalValidacao('Ops', retorno.message || 'Não foi possível excluir o item.');
             }
         });
 
@@ -431,7 +464,7 @@
     function alterarAquantidadeDeUmProduto(idProdutoPerdido, quantidade) {
         var rota = getDomain() + "/pedido/alterarQuantidadeProdutoPedido";
 
-        if (quantidade.val() > 0) {
+        if (numeroBr(quantidade.val()) > 0) {
             quantidade = quantidade.val();
             modalValidacao('Validação', 'Aguarde...');
             $.post(rota, {
@@ -439,12 +472,13 @@
                 'idProdutoPedido': idProdutoPerdido,
                 'quantidade': quantidade
             }, function (resultado) {
-                var retorno = JSON.parse(resultado);
+                var retorno = lerJson(resultado);
                 if (retorno.status == true) {
                     carregaProdutosPedidos(idPedido);
-                    obterValorTotalDopedido(idPedido);
                     pedidos();
                     setTimeout(modalValidacaoClose, 600);
+                } else {
+                    modalValidacao('Ops', retorno.message || 'Não foi possível alterar a quantidade.');
                 }
             });
         } else {
@@ -455,24 +489,31 @@
         return false;
     }
 
+    var cargaDeItens = 0;
+
     function carregaProdutosPedidos(idPedido) {
         var rota = getDomain() + "/pedido/produtosPorIdPedido/" + idPedido;
+        var carga = ++cargaDeItens;
 
-        $('<center><span class="tabela-load">Carregando...</span></center>').insertAfter('.tabela-de-produto');
-        $(".tabela-de-produto tbody").empty();
+        if (!$(".tabela-load").length) {
+            $('<center class="tabela-load">Carregando...</center>').insertAfter('.tabela-de-produto');
+        }
 
         $.get(rota, function (resultado) {
-            var produtos = JSON.parse(resultado);
-            var t = "";
+            // Só a resposta mais recente redesenha a tabela (evita linhas duplicadas).
+            if (carga !== cargaDeItens) {
+                return;
+            }
+            var produtos = lerJson(resultado);
 
-            $(".tabela-load").hide();
+            $(".tabela-load").remove();
+            $(".tabela-de-produto tbody").empty();
 
             $.each(produtos, function (index, produto) {
                 montaTabelaDeProdutos(produto);
             });
+            atualizarTotalNaTela();
         });
-
-        obterValorTotalDopedido(idPedido);
         return false;
     }
 
@@ -524,30 +565,30 @@
             'valor_frete': $("#valor_frete").val(),
             'previsao_entrega': $("#previsao_entrega").val()
         }, function (resultado) {
-            try {
-                var retorno = JSON.parse(resultado);
-                if (retorno.status == true) {
-                    modalValidacao('Sucesso', 'Pedido adicionado com sucesso!');
-                    setTimeout(() => {
-                        window.location.reload();
-                        pedidos();
-                    }, 2000)
-                }
-            } catch (e) {
-                modalValidacao('Ops', 'Não foi possível salvar o pedido!');
+            var retorno = lerJson(resultado);
+            if (retorno.status == true) {
+                modalValidacao('Sucesso', 'Pedido salvo com sucesso!');
+                setTimeout(() => {
+                    window.location.reload();
+                }, 2000)
+            } else {
+                modalValidacao('Ops', retorno.message || 'Não foi possível salvar o pedido!');
                 setTimeout(modalValidacaoClose, 3000)
             }
         });
     }
 
     function obterValorTotalDopedido(idPedido) {
-        var rota = getDomain() + "/pedido/obterValorTotalDosProdutos/" + idPedido;
-        $(".total-geral-produtos").html("<b>Total:</b> <small>Carregando...</small>");
-        $.get(rota, function (resultado) {
-            var retorno = JSON.parse(resultado);
+        atualizarTotalNaTela();
+    }
 
-            $(".total-geral-produtos").empty();
-            $(".total-geral-produtos").html("<b>Total:</b> " + real(retorno.totalGeral));
+    /** Total mostrado na tela: produtos + frete - desconto (o servidor recalcula ao salvar). */
+    function atualizarTotalNaTela() {
+        var produtos = 0;
+        $(".total-cada-produto").each(function () {
+            produtos += parseFloat($(this).attr('data-valor-produto')) || 0;
         });
+        var total = produtos + numeroBr($("#valor_frete").val()) - numeroBr($("#valor_desconto").val());
+        $(".total-geral-produtos").html("<b>Total:</b> " + real(total));
     }
 </script>

@@ -88,6 +88,13 @@ $tabUrl = static fn(string $rota): string => Session::appendTabToUrl(BASEURL . '
             </a>
         </li>
 
+        <li>
+            <a href="<?= $tabUrl('pedido') ?>" class="<?php currentRouteFromMenu('pedido', 'clienteBorder') ?>">
+                <i class="fas fa-shopping-basket"></i>
+                <p>Pedidos</p>
+            </a>
+        </li>
+
         <?php if (in_array((int) Session::get('idPerfil'), ConfigPerfil::perfisComAcessoGerencial(), true)): ?>
         <li>
             <a href="<?= $tabUrl('fiscal') ?>" class="<?php currentRouteFromMenu('fiscal', 'relatorioBorder') ?>">

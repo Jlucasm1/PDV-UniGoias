@@ -47,7 +47,7 @@ INSERT IGNORE INTO `config_pdv` (`id`, `id_empresa`, `id_tipo_pdv`) VALUES
 -- Situações de pedidos
 INSERT IGNORE INTO `situacoes_pedidos` (`id`, `descricao`) VALUES
 (1, 'Aguardando'), (2, 'Em Preparo'), (3, 'Saiu para Entrega'),
-(4, 'Entregue'), (5, 'Cancelado');
+(4, 'Entregue'), (5, 'Cancelado'), (6, 'Incompleto');
 
 -- Categoria padrão fluxo de caixa
 INSERT IGNORE INTO `categoria_fluxo_caixa` (`id`, `descricao`) VALUES

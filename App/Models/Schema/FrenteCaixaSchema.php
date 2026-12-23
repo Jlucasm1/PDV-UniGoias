@@ -6,7 +6,7 @@ use PDO;
 use System\Database\Native;
 
 /**
- * Garante as colunas e tabelas da frente de caixa agro (migrações 003 e 004) em bancos já
+ * Garante as colunas e tabelas da frente de caixa agro (migrações 003 a 009) em bancos já
  * implantados, seguindo o mesmo padrão de Caixa::ensureSchema().
  * Executa no máximo uma verificação por requisição.
  */
@@ -60,6 +60,15 @@ class FrenteCaixaSchema
             'v_cbs'                   => 'DECIMAL(12,2) DEFAULT NULL',
             'v_ibs'                   => 'DECIMAL(12,2) DEFAULT NULL',
         ],
+        // Pedidos (migração 009)
+        'pedidos' => [
+            'previsao_entrega'  => 'DATE DEFAULT NULL',
+            'valor_frete'       => 'DECIMAL(10,2) NOT NULL DEFAULT 0.00',
+            'valor_desconto'    => 'DECIMAL(10,2) NOT NULL DEFAULT 0.00',
+            'id_meio_pagamento' => 'INT DEFAULT NULL',
+            'data_compensacao'  => 'DATE DEFAULT NULL',
+        ],
+        'produtos_pedidos' => [],
     ];
 
     /** Colunas da emissão NF-e/NFC-e em documentos_fiscais (migração 006). */
@@ -195,6 +204,7 @@ class FrenteCaixaSchema
     private const QUANTIDADES_DECIMAIS = [
         'produtos' => 'DECIMAL(12,3) DEFAULT 0',
         'vendas'   => 'DECIMAL(12,3) DEFAULT NULL',
+        'produtos_pedidos' => 'DECIMAL(12,3) NOT NULL DEFAULT 1.000',
     ];
 
     /** Força nova verificação (usado em testes). */
@@ -252,8 +262,13 @@ class FrenteCaixaSchema
             $pdo->exec("INSERT INTO meios_pagamentos (legenda)
                 SELECT 'Crediário (a prazo)' FROM DUAL
                 WHERE NOT EXISTS (SELECT 1 FROM meios_pagamentos WHERE legenda = 'Crediário (a prazo)')");
+
+            // Situação inicial do pedido enquanto não é finalizado (sem id fixo).
+            $pdo->exec("INSERT INTO situacoes_pedidos (descricao)
+                SELECT 'Incompleto' FROM DUAL
+                WHERE NOT EXISTS (SELECT 1 FROM situacoes_pedidos WHERE descricao = 'Incompleto')");
         } catch (\Throwable $e) {
-            // Sem permissão de ALTER: as migrações 003 a 006 devem ser executadas manualmente.
+            // Sem permissão de ALTER: as migrações 003 a 009 devem ser executadas manualmente.
             error_log('[PDV] FrenteCaixaSchema: ' . $e->getMessage());
         }
     }
