@@ -20,28 +20,24 @@ class LoginRemeber
 
     public function execute()
     {
-        $data = $this->mountDataForUser();
-
-        $this->saveUserData($data);
-        $this->createCookieData($data);
-    }
-
-    /** @return array */
-    private function mountDataForUser()
-    {
-        $hash = $this->getHashFromRemember();
+        // Token imprevisível entregue ao cliente; no banco guardamos apenas o hash.
+        $rawToken = bin2hex(random_bytes(32));
         $date = $this->getExpirationDate();
 
-        return [
-            "remember_token" => $hash,
+        $this->saveUserData([
+            "remember_token" => self::hashToken($rawToken),
             "remember_expire_date" => $date,
-        ];
+        ]);
+        $this->createCookieData($rawToken, $date);
     }
 
-    /** @return string */
-    private function getHashFromRemember()
+    /**
+     * Hash determinístico do token para armazenamento/comparação (evita token em texto puro no banco).
+     * Base64 do SHA-256 (43 chars) para caber na coluna remember_token VARCHAR(60) existente.
+     */
+    public static function hashToken(string $rawToken): string
     {
-        return createHash(time() . $this->user->email);
+        return rtrim(base64_encode(hash('sha256', $rawToken, true)), '=');
     }
 
     /** @return string
@@ -66,18 +62,25 @@ class LoginRemeber
         $usuario->update($data, $this->user->id);
     }
 
-    private function createCookieData(array $data)
+    private function createCookieData(string $rawToken, string $expire)
     {
-        $hash = $data["remember_token"];
-        $expire = $data["remember_expire_date"];
+        $expireTimestamp = (new DateTime($expire))->getTimestamp();
 
-        $date = new DateTime($expire);
-        $expireTimestamp = $date->getTimestamp();
+        // Secure só sob HTTPS, para não quebrar ambientes HTTP internos.
+        $secure = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443)
+            || (strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 
-        $domain = pathinfo(BASEURL, PATHINFO_BASENAME);
         try {
-            setcookie($this->cookieName, "{$hash}", time()+31556926, "/");
-
+            // Vida do cookie alinhada à expiração no banco (não mais 1 ano fixo),
+            // com HttpOnly/Secure/SameSite para proteger o token.
+            setcookie($this->cookieName, $rawToken, [
+                'expires'  => $expireTimestamp,
+                'path'     => '/',
+                'secure'   => $secure,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
         } catch (\Exception $e) {
             dd($e->getMessage());
         }
@@ -97,10 +100,14 @@ class LoginRemeber
     public function deleteRememberCookie()
     {
         if (isset($_COOKIE[$this->cookieName])) {
-            $domain = pathinfo(BASEURL, PATHINFO_BASENAME);
-
             unset($_COOKIE[$this->cookieName]);
-            setcookie($this->cookieName, '', time() - 3600, "/", $domain);
+            // Mesmo path/flags do set, para a remoção valer.
+            setcookie($this->cookieName, '', [
+                'expires'  => time() - 3600,
+                'path'     => '/',
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
         }
     }
 }

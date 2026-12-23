@@ -62,7 +62,8 @@ class SenhaController extends Controller
         $recuperacao->prepare("DELETE FROM `recuperacao_de_senha` WHERE user_id = ?;", [$dadosUsuario->id], false);
 
         $recuperacao = new RecuperacaoDeSenha;
-        $token = base64_encode(createHash(time() . $dadosUsuario->id));
+        // Token imprevisível (256 bits), não derivável do HASH da aplicação.
+        $token = bin2hex(random_bytes(32));
         $recuperacao->save([
             'user_id' => $dadosUsuario->id,
             'hash' => $token,
@@ -109,13 +110,17 @@ class SenhaController extends Controller
         return $this->get->redirectTo("login/senha");
     }
 
+    /** Validade do link de recuperação, em minutos. */
+    private const VALIDADE_TOKEN_MINUTOS = 60;
+
     public function recuperacao($hash)
     {
-        $recuperacao = new RecuperacaoDeSenha;
-        $recuperacao = $recuperacao->findBy('hash', $hash);
+        $recuperacaoDeSenha = new RecuperacaoDeSenha;
+        $recuperacao = $recuperacaoDeSenha->porHashValido($hash, self::VALIDADE_TOKEN_MINUTOS);
 
         if (!$recuperacao) {
-            Session::flash('error', 'Ops! Token inválido!');
+            $recuperacaoDeSenha->apagarPorHash($hash); // limpa token inexistente/expirado
+            Session::flash('error', 'Ops! Token inválido ou expirado!');
             return $this->get->redirectTo("login/senha");
         }
 
@@ -125,10 +130,11 @@ class SenhaController extends Controller
     public function update($hash)
     {
         $recuperacaoDeSenha = new RecuperacaoDeSenha;
-        $recuperacao = $recuperacaoDeSenha->findBy('hash', $hash);
+        $recuperacao = $recuperacaoDeSenha->porHashValido($hash, self::VALIDADE_TOKEN_MINUTOS);
 
         if (!$recuperacao) {
-            Session::flash('error', 'Ops! Token inválido!');
+            $recuperacaoDeSenha->apagarPorHash($hash); // limpa token inexistente/expirado
+            Session::flash('error', 'Ops! Token inválido ou expirado!');
             return $this->get->redirectTo("login/senha");
         }
 

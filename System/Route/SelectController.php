@@ -146,6 +146,7 @@ class SelectController
         });
         // rota não encontrada
         if (!count($similarRoutes)) {
+            http_response_code(404);
             require_once(__DIR__ . '/../../App/Views/Layouts/404.php');
             exit;
         }
@@ -187,6 +188,7 @@ class SelectController
         });
         // verifica tipo de rota
         if (!count($similarRoutes)) {
+            http_response_code(405);
             require_once(__DIR__ . '/../../App/Views/Layouts/405.php');
             exit;
         }
@@ -240,6 +242,7 @@ class SelectController
     protected function verifyIfControllerExists(string $controller): void
     {
         if (!class_exists($controller)) {
+            http_response_code(405);
             require_once(__DIR__ . '/../../App/Views/Layouts/405.php');
             exit;
         }
@@ -255,6 +258,7 @@ class SelectController
     protected function verifyIfMethodExists(Controller $controller, $method): void
     {
         if (!method_exists($controller, $method)) {
+            http_response_code(405);
             require_once(__DIR__ . '/../../App/Views/Layouts/405.php');
             exit;
         }
