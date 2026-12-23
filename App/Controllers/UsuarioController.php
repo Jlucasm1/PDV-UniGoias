@@ -114,7 +114,7 @@ class UsuarioController extends Controller
             $usuario = new Usuario();
             $dadosUsuario = $usuario->find($this->post->data()->id);
 
-            if (!$dadosUsuario || !$this->perfilAcesso->podeGerenciarUsuario((int) $dadosUsuario->id, (int) $dadosUsuario->id_perfil)) {
+            if (!$dadosUsuario || !$this->perfilAcesso->podeGerenciarUsuario((int) $dadosUsuario->id, (int) $dadosUsuario->id_perfil, (int) $dadosUsuario->id_empresa)) {
                 Session::flash('error', 'Você não pode alterar este usuário.');
                 return $this->get->redirectTo("usuario");
             }
@@ -194,7 +194,7 @@ class UsuarioController extends Controller
             $usuario = new Usuario();
             $usuario = $usuario->find($idUsuario);
 
-            if (!$usuario || !$this->perfilAcesso->podeGerenciarUsuario((int) $usuario->id, (int) $usuario->id_perfil)) {
+            if (!$usuario || !$this->perfilAcesso->podeGerenciarUsuario((int) $usuario->id, (int) $usuario->id_perfil, (int) $usuario->id_empresa)) {
                 echo '<div class="alert alert-danger mb-0">Você não pode editar este usuário.</div>';
                 return;
             }
@@ -258,7 +258,7 @@ class UsuarioController extends Controller
         $cliente = new Usuario();
         $usuario = $cliente->find($idUsuario);
 
-        if (!$usuario || !$this->perfilAcesso->podeGerenciarUsuario((int) $usuario->id, (int) $usuario->id_perfil)) {
+        if (!$usuario || !$this->perfilAcesso->podeGerenciarUsuario((int) $usuario->id, (int) $usuario->id_perfil, (int) $usuario->id_empresa)) {
             echo json_encode(['status' => false, 'message' => 'Sem permissão para desativar este usuário.']);
             return;
         }
@@ -279,7 +279,7 @@ class UsuarioController extends Controller
         $cliente = new Usuario();
         $usuario = $cliente->find($idUsuario);
 
-        if (!$usuario || !$this->perfilAcesso->podeGerenciarUsuario((int) $usuario->id, (int) $usuario->id_perfil)) {
+        if (!$usuario || !$this->perfilAcesso->podeGerenciarUsuario((int) $usuario->id, (int) $usuario->id_perfil, (int) $usuario->id_empresa)) {
             echo json_encode(['status' => false, 'message' => 'Sem permissão para ativar este usuário.']);
             return;
         }

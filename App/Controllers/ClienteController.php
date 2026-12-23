@@ -64,12 +64,19 @@ class ClienteController extends Controller
     public function update()
     {
         $cliente = new Cliente();
-        $dadosCliente = $cliente->find($this->post->data()->id);
+        $dadosCliente = $cliente->find((int) ($this->post->data()->id ?? 0));
+
+        if (!$dadosCliente || (int) $dadosCliente->id_empresa !== $this->idEmpresa) {
+            Session::flash('error', 'Você não pode alterar este cliente.');
+            return $this->get->redirectTo("cliente");
+        }
+
         $dados = (array)$this->post->only([
             'id_cliente_tipo', 'id_cliente_segmento',
             'nome', 'email', 'cnpj', 'cpf', 'telefone', 'celular'
         ]);
 
+        # Mantém o cliente na empresa de origem; nunca aceita id_empresa vindo do cliente.
         $dados['id_empresa'] = $this->idEmpresa;
 
         try {
@@ -87,7 +94,12 @@ class ClienteController extends Controller
 
         if ($idCliente) {
             $cliente = new Cliente();
-            $cliente = $cliente->find($idCliente);
+            $cliente = $cliente->find((int) $idCliente);
+
+            if (!$cliente || (int) $cliente->id_empresa !== $this->idEmpresa) {
+                echo '<div class="alert alert-danger mb-0">Você não pode editar este cliente.</div>';
+                return;
+            }
         }
 
         $clienteTipo = new ClienteTipo();
@@ -176,10 +188,17 @@ class ClienteController extends Controller
     function desativarCliente($idCliente)
     {
         $cliente = new Cliente();
+        $dadosCliente = $cliente->find((int) $idCliente);
+
+        if (!$dadosCliente || (int) $dadosCliente->id_empresa !== $this->idEmpresa) {
+            echo json_encode(['status' => false, 'message' => 'Sem permissão para desativar este cliente.']);
+            return;
+        }
+
         $dados['deleted_at'] = date('Y-m-d H:i:s');
 
         try {
-            $cliente->update($dados, $idCliente);
+            $cliente->update($dados, (int) $idCliente);
             echo json_encode(['status' => true]);
 
         } catch (Exception $e) {
@@ -190,10 +209,17 @@ class ClienteController extends Controller
     function ativarCliente($idCliente)
     {
         $cliente = new Cliente();
+        $dadosCliente = $cliente->find((int) $idCliente);
+
+        if (!$dadosCliente || (int) $dadosCliente->id_empresa !== $this->idEmpresa) {
+            echo json_encode(['status' => false, 'message' => 'Sem permissão para ativar este cliente.']);
+            return;
+        }
+
         $dados['deleted_at'] = null;
 
         try {
-            $cliente->update($dados, $idCliente);
+            $cliente->update($dados, (int) $idCliente);
             echo json_encode(['status' => true]);
 
         } catch (Exception $e) {

@@ -101,6 +101,16 @@ class FrenteCaixaSchema
     ];
 
     private const TABELAS = [
+        // Proteção contra força-bruta no login (migração de segurança): tentativas por IP+email.
+        'login_tentativas' => "CREATE TABLE IF NOT EXISTS login_tentativas (
+            id INT NOT NULL AUTO_INCREMENT,
+            identificador VARCHAR(190) NOT NULL COMMENT 'sha1(ip|email) em minúsculas',
+            tentativas INT NOT NULL DEFAULT 0,
+            bloqueado_ate DATETIME DEFAULT NULL,
+            updated_at TIMESTAMP NULL DEFAULT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY uq_login_identificador (identificador)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         // Venda balcão / pré-venda (migração 010): o vendedor monta no balcão, o caixa importa e fatura.
         'pre_vendas' => "CREATE TABLE IF NOT EXISTS pre_vendas (
             id INT NOT NULL AUTO_INCREMENT,

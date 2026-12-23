@@ -35,6 +35,17 @@ class UploadFiles
     private $allowedFileSize = 2;
     private $internalErrors;
 
+    # Extensão segura resolvida a partir do conteúdo real do arquivo (não do nome/Content-Type enviado).
+    private ?string $safeExtension = null;
+
+    # MIME real => extensão canônica. Só estes tipos são aceitos para imagem.
+    private const MIME_PARA_EXTENSAO = [
+        'image/png'  => 'png',
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+        'image/gif'  => 'gif',
+    ];
+
     # The message error it's beginning null
     public function __construct()
     {
@@ -81,17 +92,18 @@ class UploadFiles
 
     private function moveFile()
     {
-        $getFinalExtension = explode(".", $this->file["name"]);
+        # A extensão NUNCA vem do nome enviado pelo cliente: é derivada do conteúdo real do arquivo.
+        $extensao = $this->safeExtension ?? $this->detectarExtensaoSegura();
 
-        # Verifying if exist more than one (.) point in the name of the file
-        if (count($getFinalExtension) > 2) {
-            $name = str_replace(".", "_", $this->file["name"]);
-            $name = substr(strrchr($name, "_"), 1);
-
-            $pathAndName = $this->config["folder"] . time() . "." . $name;
-        } else {
-            $pathAndName = $this->config["folder"] . time() . "." . $getFinalExtension[1];
+        # Sem extensão segura reconhecida, não grava nada (evita salvar .php, .phtml etc.).
+        if ($extensao === null) {
+            $this->internalErrors["1"] = true;
+            return false;
         }
+
+        # Nome imprevisível para não permitir sobrescrita/adivinhação.
+        $nomeArquivo = time() . '_' . bin2hex(random_bytes(8)) . '.' . $extensao;
+        $pathAndName = $this->config["folder"] . $nomeArquivo;
 
         $this->config["finalPath"] = $pathAndName;
 
@@ -104,13 +116,56 @@ class UploadFiles
         return move_uploaded_file($this->file["tmp_name"], $pathAndName);
     }
 
+    /**
+     * Descobre a extensão a partir do MIME real do arquivo (finfo), ignorando nome e Content-Type.
+     * Retorna null se o tipo não estiver na whitelist ou não for uma das extensões permitidas pelo chamador.
+     */
+    private function detectarExtensaoSegura(): ?string
+    {
+        $tmp = $this->file['tmp_name'] ?? '';
+        if ($tmp === '' || !is_readable($tmp)) {
+            return null;
+        }
+
+        $mimeReal = null;
+        if (function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            if ($finfo !== false) {
+                $mimeReal = finfo_file($finfo, $tmp) ?: null;
+                finfo_close($finfo);
+            }
+        }
+
+        # Reforço para imagens: getimagesize confirma que o conteúdo é mesmo uma imagem.
+        if ($mimeReal === null) {
+            $info = @getimagesize($tmp);
+            $mimeReal = $info['mime'] ?? null;
+        }
+
+        if ($mimeReal === null || !isset(self::MIME_PARA_EXTENSAO[$mimeReal])) {
+            return null;
+        }
+
+        $extensao = self::MIME_PARA_EXTENSAO[$mimeReal];
+
+        # Respeita a whitelist de extensões que o chamador declarou (ex.: png/jpg/jpeg/webp).
+        $permitidas = array_map('strtolower', $this->extensions);
+        $aliasesJpg = ($extensao === 'jpg') ? ['jpg', 'jpeg'] : [$extensao];
+        if ($permitidas && !array_intersect($aliasesJpg, $permitidas)) {
+            return null;
+        }
+
+        $this->safeExtension = $extensao;
+        return $extensao;
+    }
+
     # This method create the folder that will be passed like argument for the method sendTo() if the folder no exist
 
     private function createFolder()
     {
         # Verify if directory exists, if not try to create it and return the result
         if (is_dir($this->config["folder"]) or
-            mkdir($this->config["folder"], 777, true)) {
+            mkdir($this->config["folder"], 0755, true)) {
             return true;
         }
         return false;
@@ -148,19 +203,11 @@ class UploadFiles
         $this->config["fileLength"] = 1024 * 1024 * $this->allowedFileSize;
         $this->config["theExtensions"] = $this->extensions;
 
-        # Get the extension of the file
-        if (!($prepareExtensions = $this->file['type'])) {
-            $this->internalErrors["3"] = true;
-            return false;
-        }
+        # O tipo é determinado pelo CONTEÚDO real do arquivo (finfo), nunca pelo Content-Type/nome enviados.
+        $extensao = $this->detectarExtensaoSegura();
 
-        # Getting the extension by preg_match: (image|audio|...)/(jpeg|png|mp3|...)
-        preg_match('/(\w+)\/(\w+)/', $prepareExtensions, $matches);
-        $prepareExtensions = $matches[2];
-        $prepareExtensions = strtolower($prepareExtensions);
-
-        # Verify the extension of the file
-        if (array_search($prepareExtensions, $this->config["theExtensions"]) === false) {
+        # Conteúdo não reconhecido como imagem permitida => extensão não suportada.
+        if ($extensao === null) {
             $this->internalErrors["1"] = true;
             return false;
         }

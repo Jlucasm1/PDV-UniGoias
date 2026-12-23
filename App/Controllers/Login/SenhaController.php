@@ -172,6 +172,9 @@ class SenhaController extends Controller
         $perfil = new Perfil();
         $perfil = $perfil->find($dadosUsuario->id_perfil);
 
+        # Novo ID de sessão após autenticar (mitiga fixação de sessão).
+        Session::regenerate();
+
         # Coloca dados necessarios na sessão
         Session::set('logged', true);
         Session::set('idUsuario', $dadosUsuario->id);

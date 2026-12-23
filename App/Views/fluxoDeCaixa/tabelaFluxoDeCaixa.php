@@ -107,7 +107,7 @@
             <?php foreach ($caixasDetalhados as $indice => $caixa): ?>
                 <tr>
                     <td><?php echo 'Caixa ' . ($indice + 1); ?></td>
-                    <td><?php echo $caixa->nome; ?></td>
+                    <td><?php echo e($caixa->nome); ?></td>
                     <td>
                         <?php if ((int) $caixa->online === 1): ?>
                             <span class="status-online">Online</span>
@@ -162,7 +162,7 @@
             <?php foreach ($fluxoDetalhadoPorMes as $fluxoCaixa):?>
                 <tr <?php echo isset($fluxoCaixa->fromPDV) ? 'class="fromPDV"' : false;?>>
                     <td><?php echo ($fluxoCaixa->tipo_movimento == 1) ? '<i class="fas fa-arrow-right" style="color:#41da67" title="Entrada"></i>' : '<i class="fas fa-arrow-left" style="color:#e96969" title="Saída"></i>';?></td>
-                    <td><?php echo $fluxoCaixa->descricao;?></td>
+                    <td><?php echo e($fluxoCaixa->descricao);?></td>
                     <td>R$ <?php echo real($fluxoCaixa->valor);?></td>
                     <td><?php echo date('d/m/Y', strtotime($fluxoCaixa->created_at));?></td>
                     <td><?php echo date('d/m/Y', strtotime($fluxoCaixa->data));?></td>

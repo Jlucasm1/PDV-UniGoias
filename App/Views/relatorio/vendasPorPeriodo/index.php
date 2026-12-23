@@ -77,7 +77,7 @@
                             <option value="todos">Todos</option>
                             <?php foreach ($usuarios as $usuario) : ?>
                                 <option value="<?php echo $usuario->id; ?>">
-                                    <?php echo $usuario->nome; ?>
+                                    <?php echo e($usuario->nome); ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>

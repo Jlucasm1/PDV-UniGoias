@@ -15,6 +15,7 @@ class VendasRepository
 
     public function faturamentoDeVendasNoMes($mes, $ano, $idEmpresa)
     {
+        $mes = (int) $mes; $ano = (int) $ano;
         if ((int) $idEmpresa <= 0) {
             return 0;
         }
@@ -30,6 +31,7 @@ class VendasRepository
 
     public function faturamentoDeVendasNoDia($dia, $mes, $idEmpresa)
     {
+        $dia = (int) $dia; $mes = (int) $mes;
         if ((int) $idEmpresa <= 0) {
             return 0;
         }
@@ -103,6 +105,7 @@ class VendasRepository
 
     public function totalVendasPorUsuariosNoMes($idEmpresa, $mes)
     {
+        $mes = (int) $mes;
         if ((int) $idEmpresa <= 0) {
             return [];
         }
@@ -144,6 +147,7 @@ class VendasRepository
 
     public function totalVendasUsuariosPorMeioDePagamento($idEmpresa, $idUsuario, $mes)
     {
+        $idUsuario = (int) $idUsuario; $mes = (int) $mes;
         if ((int) $idEmpresa <= 0) {
             return [];
         }
@@ -160,6 +164,7 @@ class VendasRepository
 
     public function produtosMaisVendidosNoMes($idEmpresa, $mes, $quantidade)
     {
+        $mes = (int) $mes; $quantidade = (int) $quantidade;
         if ((int) $idEmpresa <= 0) {
             return [];
         }
@@ -184,6 +189,7 @@ class VendasRepository
         if ( ! $ano)  {
             $ano = date('Y');
         }
+        $ano = (int) $ano;
 
         return $this->venda->query(
             "SELECT SUM(valor) AS total, MONTH(created_at) AS mes,

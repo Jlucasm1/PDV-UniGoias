@@ -17,7 +17,7 @@
     <div class="card col-lg-12 content-div">
         <div class="card-body">
             <h5 class="card-title"><i class="fas fa-map-marker-alt" style="color:#d4a8ea"></i>
-                <?php echo $cliente->nome; ?>
+                <?php echo e($cliente->nome); ?>
             </h5>
         </div>
 
@@ -46,9 +46,9 @@
 
                     <tr>
                         <td><?php echo $endereco->cep; ?></td>
-                        <td><?php echo $endereco->endereco; ?></td>
-                        <td><?php echo $endereco->bairro; ?></td>
-                        <td><?php echo $endereco->cidade; ?></td>
+                        <td><?php echo e($endereco->endereco); ?></td>
+                        <td><?php echo e($endereco->bairro); ?></td>
+                        <td><?php echo e($endereco->cidade); ?></td>
                         <td><?php echo $endereco->estado; ?></td>
 
                         <td style="text-align:right">

@@ -27,7 +27,7 @@
             <tbody>
             <?php foreach ($empresas as $empresa): ?>
                 <tr>
-                    <td><?php echo $empresa->nome; ?></td>
+                    <td><?php echo e($empresa->nome); ?></td>
                     <td><?php echo $empresa->email; ?></td>
                     <td><?php echo date('d/m/Y', strtotime($empresa->created_at)); ?></td>
 

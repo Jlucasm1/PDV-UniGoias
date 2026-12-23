@@ -35,13 +35,13 @@
                 <tbody>
                 <?php foreach ($clientes as $cliente): ?>
                     <tr>
-                        <td><?php echo $cliente->nome; ?></td>
-                        <td class="hidden-when-mobile"><?php echo $cliente->descricaoClienteTipo; ?></td>
+                        <td><?php echo e($cliente->nome); ?></td>
+                        <td class="hidden-when-mobile"><?php echo e($cliente->descricaoClienteTipo); ?></td>
 
                         <td class="hidden-when-mobile">
                             <?php
                             echo !is_null($cliente->descricaoSegmento) ?
-                                $cliente->descricaoSegmento : "<small>Não consta</small>";
+                                e($cliente->descricaoSegmento) : "<small>Não consta</small>";
                             ?>
                         </td>
 
@@ -53,7 +53,7 @@
                             <button title="Endereços" onclick="modalVisualizarEnderecos(
                                 '<?php echo BASEURL . "/clienteEndereco/modalVisualizarEnderecos"; ?>',
                                 '<?php echo in64($cliente->id); ?>',
-                                '<?php echo $cliente->nome; ?>'
+                                '<?php echo e($cliente->nome); ?>'
                                 )" class="btn btn-sm
                                 <?php if ($cliente->quantidadeEnderecos == 0):?>
                                    btn-danger
@@ -81,14 +81,14 @@
                                     <?php if (is_null($cliente->deleted_at)): ?>
 
                                         <button class="dropdown-item" href="#"
-                                                onclick="modalAtivarEdesativarCliente('<?php echo $cliente->id; ?>', '<?php echo $cliente->nome; ?>', 'desativar')">
+                                                onclick="modalAtivarEdesativarCliente('<?php echo $cliente->id; ?>', '<?php echo e($cliente->nome); ?>', 'desativar')">
                                             <i class="fas fa-window-close"></i> Desativar
                                         </button>
 
                                     <?php else: ?>
 
                                         <button class="dropdown-item" href="#"
-                                                onclick="modalAtivarEdesativarCliente('<?php echo $cliente->id; ?>', '<?php echo $cliente->nome; ?>', 'ativar')">
+                                                onclick="modalAtivarEdesativarCliente('<?php echo $cliente->id; ?>', '<?php echo e($cliente->nome); ?>', 'ativar')">
                                             <i class="fas fa-square"></i> Ativar
                                         </button>
 

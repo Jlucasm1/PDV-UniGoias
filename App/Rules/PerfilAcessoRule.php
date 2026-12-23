@@ -11,12 +11,14 @@ class PerfilAcessoRule
     private Get $get;
     private int $idPerfilUsuarioLogado;
     private int $idUsuarioLogado;
+    private int $idEmpresaUsuarioLogado;
 
     public function __construct()
     {
         $this->get = new Get();
         $this->idPerfilUsuarioLogado = (int) Session::get('idPerfil');
         $this->idUsuarioLogado = (int) Session::get('idUsuario');
+        $this->idEmpresaUsuarioLogado = (int) Session::get('idEmpresa');
     }
 
     public function exigePerfis(array $perfisPermitidos, string $redirectTo = 'home', ?string $message = null): void
@@ -37,10 +39,15 @@ class PerfilAcessoRule
         $this->negarAcesso($redirectTo, $message);
     }
 
-    public function podeGerenciarUsuario(int $idUsuarioAlvo, int $idPerfilAlvo): bool
+    public function podeGerenciarUsuario(int $idUsuarioAlvo, int $idPerfilAlvo, int $idEmpresaAlvo = 0): bool
     {
         if ($this->idPerfilUsuarioLogado === ConfigPerfil::superAdmin()) {
             return true;
+        }
+
+        // Fora o superAdmin, o usuário-alvo precisa pertencer à mesma empresa (isolamento multiempresa).
+        if ($idEmpresaAlvo <= 0 || $idEmpresaAlvo !== $this->idEmpresaUsuarioLogado) {
+            return false;
         }
 
         if ($idUsuarioAlvo === $this->idUsuarioLogado) {
