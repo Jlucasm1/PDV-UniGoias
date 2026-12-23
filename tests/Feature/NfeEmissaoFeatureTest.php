@@ -91,6 +91,7 @@ class NfeEmissaoFeatureTest extends TestCase
         self::$pdo->exec("DELETE FROM crediario_recebimentos WHERE id_empresa = " . self::EMP);
         self::$pdo->exec("DELETE FROM crediario_titulos WHERE id_empresa = " . self::EMP);
         self::$pdo->exec("DELETE FROM documentos_fiscais WHERE id_empresa = " . self::EMP);
+        self::$pdo->exec("DELETE FROM separacoes WHERE id_empresa = " . self::EMP);
         self::$pdo->exec("DELETE FROM vendas WHERE id_empresa = " . self::EMP);
         self::$pdo->exec("DELETE FROM caixa_sessoes WHERE id_empresa = " . self::EMP);
         self::$pdo->exec("DELETE FROM config_nfe WHERE id_empresa = " . self::EMP);
@@ -101,7 +102,7 @@ class NfeEmissaoFeatureTest extends TestCase
     private static function limpar(): void
     {
         $e = self::EMP;
-        foreach (['crediario_recebimentos', 'crediario_titulos', 'documentos_fiscais', 'vendas', 'caixa_movimentos', 'caixa_sessoes', 'caixas',
+        foreach (['crediario_recebimentos', 'crediario_titulos', 'documentos_fiscais', 'separacoes', 'vendas', 'caixa_movimentos', 'caixa_sessoes', 'caixas',
                   'config_nfe', 'produtos', 'clientes_enderecos', 'clientes', 'usuarios'] as $t) {
             self::$pdo->exec("DELETE FROM {$t} WHERE id_empresa = {$e}");
         }

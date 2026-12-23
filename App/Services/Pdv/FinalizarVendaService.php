@@ -6,6 +6,7 @@ use App\Models\Cliente;
 use App\Models\MeioPagamento;
 use App\Models\PreVenda;
 use App\Models\Produto;
+use App\Models\Separacao;
 use App\Models\Venda;
 use App\Repositories\VendasEmSessaoRepository;
 use App\Services\Crediario\CrediarioService;
@@ -190,6 +191,15 @@ class FinalizarVendaService
                     [$codigoVenda, PreVenda::agora(), (int) ($dados['id_operador'] ?? $dados['id_usuario']), PreVenda::agora(), $preVenda->id, $idEmpresa]
                 );
             }
+
+            // Toda venda faturada gera uma tarefa de separação para o estoque (vendedor = quem
+            // atendeu, para rastreio). Idempotente: na mesma transação da venda.
+            (new Separacao())->criarParaVenda(
+                $idEmpresa,
+                $codigoVenda,
+                (int) $dados['id_usuario'] ?: null,
+                $cliente->id ?? null
+            );
 
             $vendaModel->commit();
         } catch (VendaInvalidaException $e) {

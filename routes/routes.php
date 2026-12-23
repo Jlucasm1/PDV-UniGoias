@@ -158,6 +158,8 @@ $route->get('relatorio/gerarXls/{de}/{ate}/{opcao?}', 'RelatorioController@gerar
 $route->get('relatorio/gerarPDF/{de}/{ate}/{opcao?}', 'RelatorioController@gerarPDF');
 $route->get('relatorio/itensDaVenda/{codigo}',     'RelatorioController@itensDaVendaChamadaAjax');
 $route->get('relatorio/gerarPdfDeUmaVenda/{codigo}', 'RelatorioController@gerarPdfDeUmaVenda');
+$route->get('relatorio/comissao',                  'RelatorioController@comissao');
+$route->post('relatorio/comissaoChamadaAjax',      'RelatorioController@comissaoChamadaAjax');
 
 // ---- Pedidos -----------------------------------------------------
 $route->get('pedido',                                    'PedidoController@index');
@@ -174,9 +176,15 @@ $route->post('pedido/finalizarPedido',                   'PedidoController@final
 $route->get('pedido/obterValorTotalDosProdutos/{idPedido}', 'PedidoController@obterValorTotalDosProdutos');
 $route->post('pedido/alterarSituacaoPedido',             'PedidoController@alterarSituacaoPedido');
 
+// ---- Separação de estoque ----------------------------------------
+$route->get('separacao',                  'SeparacaoController@index');
+$route->get('separacao/itens/{id}',       'SeparacaoController@itens');
+$route->post('separacao/concluir',        'SeparacaoController@concluir');
+
 // ---- Configurações -----------------------------------------------
 $route->get('configuracao',                   'ConfiguracaoController@index');
 $route->post('configuracao/alterarConfigPdv', 'ConfiguracaoController@alterarConfigPdv');
+$route->post('configuracao/alterarComissao',  'ConfiguracaoController@alterarComissao');
 
 // ---- Empresa -----------------------------------------------------
 $route->get('empresa',                                        'EmpresaController@index');

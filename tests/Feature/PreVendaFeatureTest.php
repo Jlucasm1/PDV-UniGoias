@@ -66,6 +66,7 @@ class PreVendaFeatureTest extends TestCase
     {
         $ids = self::EMP . ',' . self::EMP_B;
         self::$pdo->exec("DELETE FROM pre_vendas WHERE id_empresa IN ($ids)");
+        self::$pdo->exec("DELETE FROM separacoes WHERE id_empresa IN ($ids)");
         self::$pdo->exec("DELETE FROM vendas WHERE id_empresa IN ($ids)");
         self::$pdo->exec("DELETE FROM produtos WHERE id_empresa IN ($ids)");
         self::$pdo->exec("DELETE FROM clientes WHERE id_empresa IN ($ids)");

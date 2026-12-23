@@ -52,6 +52,7 @@ $item = static function (string $rota, string $icone, string $rotulo, string $ro
 
         <?php if (!$isVendedor): ?>
             <?php $item('pedido', 'fas fa-clipboard-list', 'Pedidos'); ?>
+            <?php $item('separacao', 'fas fa-dolly', 'Separação', 'separacao', 'Estoque'); ?>
         <?php endif; ?>
 
         <?php $podeGerenciarCatalogo = (new \App\Rules\CatalogoAcesso())->podeGerenciarCatalogo(); ?>
@@ -78,6 +79,7 @@ $item = static function (string $rota, string $icone, string $rotulo, string $ro
 
         <li class="pdv-nav-section" role="presentation">Gestão</li>
             <?php $item('relatorio/vendasPorPeriodo', 'fas fa-chart-bar', 'Relatórios', 'relatorio'); ?>
+            <?php $item('relatorio/comissao', 'fas fa-hand-holding-usd', 'Comissão', 'relatorio/comissao'); ?>
             <?php $item('fiscal', 'fas fa-file-invoice-dollar', 'Fiscal', '', 'CBS/IBS'); ?>
         <?php endif; ?>
     </ul>

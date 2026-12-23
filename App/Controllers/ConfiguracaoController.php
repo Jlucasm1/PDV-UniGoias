@@ -76,5 +76,38 @@ class ConfiguracaoController extends Controller
             }
         }
     }
+
+    public function alterarComissao()
+    {
+        if (!$this->post->hasPost()) {
+            return;
+        }
+
+        if (!\System\Session\Token::validate((string) ($this->post->data()->_token ?? ''))) {
+            echo json_encode(['status' => false, 'message' => 'Sessão expirada. Recarregue a página.']);
+            return;
+        }
+
+        $configPdv      = new ConfigPdv();
+        $dadosConfigPdv = $configPdv->configPdv($this->idEmpresa);
+        if (!$dadosConfigPdv || empty($dadosConfigPdv->idConfigPdv)) {
+            echo json_encode(['status' => false, 'message' => 'Configuração do PDV não encontrada.']);
+            return;
+        }
+
+        $percentual = (float) str_replace(',', '.', (string) ($this->post->data()->percentual_comissao ?? '0'));
+        if ($percentual < 0 || $percentual > 100) {
+            echo json_encode(['status' => false, 'message' => 'Informe um percentual entre 0 e 100.']);
+            return;
+        }
+
+        try {
+            $configPdv->update(['percentual_comissao' => round($percentual, 2)], (int) $dadosConfigPdv->idConfigPdv);
+            echo json_encode(['status' => true]);
+        } catch (\Exception $e) {
+            error_log('[PDV] comissão: ' . $e->getMessage());
+            echo json_encode(['status' => false, 'message' => 'Não foi possível salvar o percentual.']);
+        }
+    }
 }
 

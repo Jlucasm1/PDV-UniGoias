@@ -58,7 +58,7 @@ class CaixaMovimentoFeatureTest extends TestCase
 
     private static function limpar(): void
     {
-        foreach (['caixa_movimentos', 'documentos_fiscais', 'vendas', 'caixa_sessoes', 'caixas', 'produtos', 'usuarios'] as $t) {
+        foreach (['caixa_movimentos', 'documentos_fiscais', 'separacoes', 'vendas', 'caixa_sessoes', 'caixas', 'produtos', 'usuarios'] as $t) {
             self::$pdo->exec("DELETE FROM {$t} WHERE id_empresa = " . self::EMP);
         }
         self::$pdo->exec("DELETE FROM empresas WHERE id = " . self::EMP);
